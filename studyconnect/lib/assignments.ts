@@ -1,7 +1,7 @@
-import type { AssignmentInput } from "@/lib/validations/assignment";
+import type { AssignmentDTO, AssignmentSummaryDTO } from "@/lib/shared/types";
 
-/** Raw status stored with an assignment (matches the Zod schema). */
-export type AssignmentStatus = AssignmentInput["status"];
+/** Raw status stored with an assignment. */
+export type AssignmentStatus = AssignmentDTO["status"];
 
 /**
  * Status shown to the student. "overdue" is never stored: it is derived from
@@ -11,20 +11,9 @@ export type DisplayStatus = "pending" | "completed" | "overdue";
 
 export type StatusFilter = DisplayStatus | "all";
 
-export type Assignment = AssignmentInput & {
-  id: string;
-  /** Optional label such as "MATH 215". Not part of the API schema yet. */
-  course?: string;
-};
+export type Assignment = AssignmentDTO;
 
-export type AssignmentSummary = {
-  total: number;
-  pending: number;
-  completed: number;
-  overdue: number;
-  /** Whole number from 0 to 100. */
-  completionRate: number;
-};
+export type AssignmentSummary = AssignmentSummaryDTO;
 
 const MS_PER_DAY = 86_400_000;
 
@@ -53,66 +42,6 @@ export function getDisplayStatus(
   if (assignment.status === "done") return "completed";
 
   return new Date(assignment.dueDate).getTime() < now ? "overdue" : "pending";
-}
-
-export function summarizeAssignments(
-  assignments: readonly Assignment[],
-  now: number,
-): AssignmentSummary {
-  const counts: Record<DisplayStatus, number> = {
-    pending: 0,
-    completed: 0,
-    overdue: 0,
-  };
-
-  for (const assignment of assignments) {
-    counts[getDisplayStatus(assignment, now)] += 1;
-  }
-
-  const total = assignments.length;
-  const completionRate =
-    total === 0 ? 0 : Math.round((counts.completed / total) * 100);
-
-  return { total, ...counts, completionRate };
-}
-
-const STATUS_ORDER: Record<DisplayStatus, number> = {
-  overdue: 0,
-  pending: 1,
-  completed: 2,
-};
-
-/**
- * Most urgent first: overdue (oldest first), then pending (soonest first),
- * then completed (most recent first).
- */
-export function sortAssignments(
-  assignments: readonly Assignment[],
-  now: number,
-): Assignment[] {
-  return [...assignments].sort((a, b) => {
-    const statusA = getDisplayStatus(a, now);
-    const statusB = getDisplayStatus(b, now);
-
-    if (statusA !== statusB) {
-      return STATUS_ORDER[statusA] - STATUS_ORDER[statusB];
-    }
-
-    const timeA = new Date(a.dueDate).getTime();
-    const timeB = new Date(b.dueDate).getTime();
-
-    return statusA === "completed" ? timeB - timeA : timeA - timeB;
-  });
-}
-
-export function filterAssignments(
-  assignments: readonly Assignment[],
-  filter: StatusFilter,
-  now: number,
-): Assignment[] {
-  if (filter === "all") return [...assignments];
-
-  return assignments.filter((a) => getDisplayStatus(a, now) === filter);
 }
 
 /** Short human phrase such as "Due tomorrow" or "3 days overdue". */
@@ -163,9 +92,9 @@ export function getDashboardGroups(
   assignments: readonly Assignment[],
   now: number,
 ) {
-  const open = sortAssignments(assignments, now).filter(
-    (a) => getDisplayStatus(a, now) !== "completed",
-  );
+  const open = assignments
+    .filter((a) => getDisplayStatus(a, now) !== "completed")
+    .sort((a, b) => Date.parse(a.dueDate) - Date.parse(b.dueDate));
 
   const needsAttention = open.filter(
     (a) =>
@@ -175,4 +104,19 @@ export function getDashboardGroups(
   const upcoming = open.filter((a) => !needsAttention.includes(a));
 
   return { needsAttention, upcoming };
+}
+
+const pad = (n: number) => String(n).padStart(2, "0");
+
+/** ISO string -> value for `<input type="datetime-local">` (local time). */
+export function toLocalInputValue(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+/** `datetime-local` value (local time) -> ISO string, or "" if invalid. */
+export function fromLocalInputValue(value: string): string {
+  const d = new Date(value);
+  return value && !Number.isNaN(d.getTime()) ? d.toISOString() : "";
 }

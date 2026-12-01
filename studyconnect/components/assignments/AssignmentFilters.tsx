@@ -4,7 +4,8 @@ import type { AssignmentSummary, StatusFilter } from "@/lib/assignments";
 
 type AssignmentFiltersProps = {
   value: StatusFilter;
-  summary: AssignmentSummary;
+  /** Counts; null while they load. */
+  summary: AssignmentSummary | null;
   onChange: (filter: StatusFilter) => void;
 };
 
@@ -13,11 +14,19 @@ export default function AssignmentFilters({
   summary,
   onChange,
 }: AssignmentFiltersProps) {
-  const options: { filter: StatusFilter; label: string; count: number }[] = [
-    { filter: "all", label: "All", count: summary.total },
-    { filter: "pending", label: "Pending", count: summary.pending },
-    { filter: "overdue", label: "Overdue", count: summary.overdue },
-    { filter: "completed", label: "Completed", count: summary.completed },
+  const options: {
+    filter: StatusFilter;
+    label: string;
+    count: number | null;
+  }[] = [
+    { filter: "all", label: "All", count: summary?.total ?? null },
+    { filter: "pending", label: "Pending", count: summary?.pending ?? null },
+    { filter: "overdue", label: "Overdue", count: summary?.overdue ?? null },
+    {
+      filter: "completed",
+      label: "Completed",
+      count: summary?.completed ?? null,
+    },
   ];
 
   return (
@@ -47,7 +56,7 @@ export default function AssignmentFilters({
                 isActive ? "bg-white/20" : "bg-slate-100 text-slate-600"
               }`}
             >
-              {count}
+              {count ?? "–"}
             </span>
           </button>
         );

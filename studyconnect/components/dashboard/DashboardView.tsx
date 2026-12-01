@@ -1,18 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import {
-  getDashboardGroups,
-  summarizeAssignments,
-  type Assignment,
-} from "@/lib/assignments";
-import { useAssignments } from "@/lib/use-assignments";
+import { getDashboardGroups, type Assignment } from "@/lib/assignments";
+import type { AssignmentSummaryDTO } from "@/lib/shared/types";
+import { useApi } from "@/lib/client/use-api";
 import AssignmentList from "@/components/assignments/AssignmentList";
 import {
   AssignmentListSkeleton,
   StatsSkeleton,
 } from "@/components/assignments/AssignmentSkeletons";
-import SampleDataNotice from "@/components/assignments/SampleDataNotice";
 import { STATUS_CONFIG } from "@/components/assignments/status-config";
 import EmptyState from "@/components/ui/EmptyState";
 import ErrorState from "@/components/ui/ErrorState";
@@ -30,7 +26,29 @@ const todayFormatter = new Intl.DateTimeFormat("en-US", {
 });
 
 export default function DashboardView() {
-  const { state, retry } = useAssignments();
+  const open = useApi<Assignment[]>(
+    "/api/assignments?status=open&sort=due-asc&pageSize=50",
+  );
+  const summaryApi = useApi<AssignmentSummaryDTO>("/api/assignments/summary");
+
+  const state =
+    open.state.status === "error"
+      ? open.state
+      : summaryApi.state.status === "error"
+        ? summaryApi.state
+        : open.state.status === "success" &&
+            summaryApi.state.status === "success"
+          ? ({
+              status: "success",
+              assignments: open.state.data,
+              summary: summaryApi.state.data,
+              loadedAt: open.state.loadedAt,
+            } as const)
+          : ({ status: "loading" } as const);
+  const retry = () => {
+    open.reload();
+    summaryApi.reload();
+  };
 
   const eyebrow =
     state.status === "success"
@@ -69,8 +87,8 @@ export default function DashboardView() {
       {state.status === "success" ? (
         <DashboardContent
           assignments={state.assignments}
+          summary={state.summary}
           now={state.loadedAt}
-          isSample={state.isSample}
         />
       ) : null}
     </div>
@@ -79,14 +97,14 @@ export default function DashboardView() {
 
 function DashboardContent({
   assignments,
+  summary,
   now,
-  isSample,
 }: {
   assignments: Assignment[];
+  summary: AssignmentSummaryDTO;
   now: number;
-  isSample: boolean;
 }) {
-  if (assignments.length === 0) {
+  if (summary.total === 0) {
     return (
       <EmptyState
         icon={<ListIcon className="size-7" />}
@@ -101,13 +119,10 @@ function DashboardContent({
     );
   }
 
-  const summary = summarizeAssignments(assignments, now);
   const { needsAttention, upcoming } = getDashboardGroups(assignments, now);
 
   return (
     <>
-      {isSample ? <SampleDataNotice /> : null}
-
       <section aria-labelledby="summary-heading">
         <h2 id="summary-heading" className="sr-only">
           Assignment summary

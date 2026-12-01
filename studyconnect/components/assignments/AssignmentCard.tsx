@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import {
   formatDueDate,
   getDisplayStatus,
@@ -12,11 +13,14 @@ type AssignmentCardProps = {
   assignment: Assignment;
   /** Timestamp (ms) used to work out overdue / due-soon state. */
   now: number;
+  /** Optional controls (status, edit, delete) shown under the dates. */
+  actions?: ReactNode;
 };
 
 export default function AssignmentCard({
   assignment,
   now,
+  actions,
 }: AssignmentCardProps) {
   const status = getDisplayStatus(assignment, now);
   const config = STATUS_CONFIG[status];
@@ -73,6 +77,7 @@ export default function AssignmentCard({
             ) : null}
           </p>
         </div>
+        {actions ? <div className="mt-3">{actions}</div> : null}
       </div>
     </article>
   );

@@ -1,12 +1,11 @@
-import PagePlaceholder from "@/components/ui/PagePlaceholder";
+import type { Metadata } from "next";
+import MaterialsView from "@/components/materials/MaterialsView";
+
+export const metadata: Metadata = {
+  title: "Study Materials | StudyConnect",
+  description: "Share, search and download study materials.",
+};
 
 export default function MaterialsPage() {
-  return (
-    <PagePlaceholder
-      title="Study Materials"
-      intro="Discover and share helpful learning resources."
-      sectionTitle="Shared Learning Materials"
-      message="Shared materials will appear here once uploading, browsing, and downloading features are implemented."
-    />
-  );
+  return <MaterialsView />;
 }

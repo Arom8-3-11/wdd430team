@@ -1,5 +1,6 @@
 import Link from "next/link";
 import MainNav from "./MainNav";
+import UserMenu from "./UserMenu";
 
 export default function Header() {
   return (
@@ -12,7 +13,10 @@ export default function Header() {
           StudyConnect
         </Link>
 
-        <MainNav />
+        <div className="flex items-center gap-1 md:gap-3">
+          <MainNav />
+          <UserMenu />
+        </div>
       </div>
     </header>
   );

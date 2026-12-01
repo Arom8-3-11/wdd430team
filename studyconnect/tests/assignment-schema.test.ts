@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { assignmentSchema } from "@/lib/validations/assignment";
+import {
+  assignmentQuerySchema,
+  assignmentSchema,
+  assignmentUpdateSchema,
+} from "@/lib/validations/assignment";
 
 const valid = {
   title: "Problem set 04",
@@ -55,5 +59,42 @@ describe("assignmentSchema", () => {
     expect(
       assignmentSchema.safeParse({ ...valid, status: "finished" }).success,
     ).toBe(false);
+  });
+});
+
+describe("assignment course, update and query schemas", () => {
+  it("defaults and trims the course, and caps it at 40 characters", () => {
+    expect(assignmentSchema.parse(valid).course).toBe("");
+    expect(
+      assignmentSchema.parse({ ...valid, course: "  MATH 215 " }).course,
+    ).toBe("MATH 215");
+    expect(
+      assignmentSchema.safeParse({ ...valid, course: "x".repeat(41) }).success,
+    ).toBe(false);
+  });
+
+  it("update schema is partial but never empty", () => {
+    expect(assignmentUpdateSchema.parse({ status: "done" })).toEqual({
+      status: "done",
+    });
+    expect(assignmentUpdateSchema.safeParse({}).success).toBe(false);
+    expect(assignmentUpdateSchema.safeParse({ status: "x" }).success).toBe(
+      false,
+    );
+  });
+
+  it("query schema applies defaults and rejects unknown sorts/page sizes", () => {
+    expect(assignmentQuerySchema.parse({})).toMatchObject({
+      status: "all",
+      sort: "due-asc",
+      page: 1,
+      pageSize: 12,
+    });
+    expect(assignmentQuerySchema.safeParse({ sort: "password" }).success).toBe(
+      false,
+    );
+    expect(assignmentQuerySchema.safeParse({ pageSize: 999 }).success).toBe(
+      false,
+    );
   });
 });

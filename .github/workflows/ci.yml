@@ -6,12 +6,29 @@ on:
   push:
     branches: [main]
 
+permissions:
+  contents: read
+
 jobs:
   quality:
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: studyconnect
+    services:
+      # A real MongoDB so the database integration tests run instead of skipping.
+      mongo:
+        image: mongo:7
+        ports:
+          - 27017:27017
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.runCommand({ping:1})'"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      MONGODB_URI: mongodb://127.0.0.1:27017
+      MONGODB_DB: studyconnect_ci
     steps:
       - uses: actions/checkout@v4
 
@@ -22,7 +39,11 @@ jobs:
           cache-dependency-path: studyconnect/package-lock.json
 
       - run: npm ci
+      - run: npm run format:check
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      # Report known-vulnerable production dependencies without blocking merges.
+      - run: npm audit --omit=dev --audit-level=high
+        continue-on-error: true

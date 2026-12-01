@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { Assignment } from "@/lib/assignments";
 import AssignmentCard from "./AssignmentCard";
 
@@ -7,6 +8,8 @@ type AssignmentListProps = {
   label: string;
   /** Fewer columns, for use beside a sidebar. */
   compact?: boolean;
+  /** Renders per-card controls. */
+  renderActions?: (assignment: Assignment) => ReactNode;
 };
 
 export default function AssignmentList({
@@ -14,6 +17,7 @@ export default function AssignmentList({
   now,
   label,
   compact = false,
+  renderActions,
 }: AssignmentListProps) {
   return (
     <ul
@@ -22,7 +26,11 @@ export default function AssignmentList({
     >
       {assignments.map((assignment) => (
         <li key={assignment.id}>
-          <AssignmentCard assignment={assignment} now={now} />
+          <AssignmentCard
+            assignment={assignment}
+            now={now}
+            actions={renderActions?.(assignment)}
+          />
         </li>
       ))}
     </ul>

@@ -19,44 +19,65 @@ The Next.js application is in [`studyconnect/`](./studyconnect/).
 ## Tech stack
 
 - [Next.js](https://nextjs.org/) (App Router) with React and TypeScript
-- Tailwind CSS for styling
+- Tailwind CSS for styling, self-hosted Geist fonts (`geist` package)
+- [MongoDB](https://www.mongodb.com/) via the official `mongodb` driver
 - [Zod](https://zod.dev/) for input validation
 - [Vitest](https://vitest.dev/) for automated tests
 - ESLint and Prettier for code quality
-- MongoDB (selected database) and Vercel (hosting)
+- Vercel for hosting
 
-## Current features
+## Features
 
-Implemented:
-
-- Responsive layout with header, footer, skip link, and keyboard-friendly
-  navigation
-- Landing page and placeholder pages for Assignments, Study Groups, and
-  Materials
-- `POST /api/assignments` with input validation and consistent error responses
-  (no database yet)
-
-Planned (see [SPECIFICATION.md](./SPECIFICATION.md)): authentication,
-assignment CRUD, study groups, material sharing, and search.
+- **Accounts**: registration, login, logout. Passwords are hashed (scrypt),
+  sessions are random tokens stored hashed in MongoDB and sent in an
+  `HttpOnly`, `SameSite=Lax` cookie. Roles: `student` (default) and `admin`.
+- **Assignments** (private to each user): create, edit, delete, change status,
+  search, filter (pending / overdue / completed), filter by course, sort and
+  paginate. "Overdue" is derived from the due date, never stored.
+- **Study groups**: create, edit, delete (owner only), join and leave, owner can
+  remove members. Member lists are visible to members only.
+- **Study materials**: upload (PDF, TXT, MD, PNG, JPG, DOCX, PPTX, XLSX, max
+  4 MB), search, filter by subject, download. Only the uploader (or an admin)
+  can edit or delete.
+- **Dashboard** with progress and upcoming/overdue work.
+- Responsive layout, keyboard-accessible navigation, skip link, confirmation
+  dialogs for destructive actions, loading/empty/error states, toasts.
 
 ## Local development
 
-Requirements: Node.js 20 or newer.
+Requirements: Node.js 20 or newer and a MongoDB database (a free
+[Atlas](https://www.mongodb.com/atlas) cluster or a local `mongod`).
 
 Run these commands from the `studyconnect` directory:
 
 ```bash
 npm install
+cp .env.example .env.local   # then set MONGODB_URI
 npm run dev
 ```
 
 The development server is available at [http://localhost:3000](http://localhost:3000).
+Indexes (unique email, sessions TTL, ownership/search indexes) are created
+automatically on first connection.
 
 ### Environment variables
 
-No environment variables are required yet. When the database and
-authentication providers are configured, create a `studyconnect/.env.local` file with
-the values and document the variable names here. Never commit `.env.local`.
+| Variable      | Required | Purpose                                              |
+| ------------- | -------- | ---------------------------------------------------- |
+| `MONGODB_URI` | yes      | MongoDB connection string                            |
+| `MONGODB_DB`  | no       | Database name (default `studyconnect`)               |
+
+Put them in `studyconnect/.env.local` (git-ignored). Never commit secrets.
+Without `MONGODB_URI`, API routes answer `503` with a generic message.
+
+### Creating an admin
+
+There is deliberately no public way to become an admin. Promote a user in the
+database, for example with `mongosh`:
+
+```js
+db.users.updateOne({ emailKey: "you@example.com" }, { $set: { role: "admin" } })
+```
 
 ### Scripts
 
@@ -70,29 +91,36 @@ the values and document the variable names here. Never commit `.env.local`.
 | `npm run format:check` | Check formatting with Prettier                  |
 | `npm run check`        | Lint, typecheck, test, and build in one command |
 
-Before opening a pull request, run:
+### Testing
+
+`npm test` runs unit tests (validation, date helpers, error mapping, security
+helpers) that need no database, plus API/integration tests that call the route
+handlers directly and **need a database**. Without `MONGODB_URI` those tests
+are skipped. Point them at a throwaway database, never production:
 
 ```bash
-npm run lint
-npm run typecheck
-npm test
-npm run format:check
-npm run build
+MONGODB_URI=mongodb://127.0.0.1:27017 MONGODB_DB=studyconnect_test npm test
 ```
 
-The same checks run automatically on every pull request through GitHub Actions
-(`.github/workflows/ci.yml`).
+The integration tests cover authentication, authorization (ownership and
+roles), assignments, groups, materials (type/content/size checks), pagination
+and duplicate protection.
+
+The same checks run on every pull request through GitHub Actions
+(`.github/workflows/ci.yml`), with a real MongoDB service container.
 
 ## Project structure
 
 ```text
 studyconnect/
-├── app/            # Routes, layouts, and API route handlers
-├── components/
-│   ├── layout/     # Header, Footer, navigation
-│   └── ui/         # Reusable UI pieces
-├── lib/            # Shared helpers (navigation, API responses)
+├── app/            # Pages, layouts, and API route handlers
+├── components/     # assignments, auth, dashboard, groups, materials, layout, ui
+├── lib/
+│   ├── server/     # db, sessions, passwords, CSRF, rate limit, services
+│   ├── client/     # fetch wrapper and data hooks
+│   ├── shared/     # types shared by client and server
 │   └── validations/# Zod schemas
+├── proxy.ts        # Redirects signed-out visitors away from private pages
 └── tests/          # Vitest tests
 ```
 
@@ -109,49 +137,62 @@ The [StudyConnect Team Board](https://github.com/users/Arom8-3-11/projects/2/vie
 
 ## Deployment
 
-We selected Vercel for hosting. The public site is available
-at [StudyConnect](https://studyconnect-wdd430.vercel.app).
-Use this domain for reviews and submissions; certain preview deployment
-URLs may require Vercel sign-in.
+The public site is [StudyConnect](https://studyconnect-wdd430.vercel.app).
+Use this domain for reviews; preview deployment URLs may require Vercel
+sign-in.
 
 To deploy, import this repository into Vercel, set the project root directory
-to `studyconnect`, and deploy using the existing Next.js build configuration.
-Add any required environment variables after the team selects authentication
-and file-storage providers. Do not commit secrets to the repository.
+to `studyconnect`, and add `MONGODB_URI` (and optionally `MONGODB_DB`) under
+Project Settings → Environment Variables. If you use MongoDB Atlas, allow
+Vercel's outbound traffic in Atlas Network Access.
 
 ## API documentation
 
-Errors always use this shape: `{ "error": { "code", "message", "details?" } }`.
+All endpoints except register/login require a session cookie. Success:
+`{ "data": ..., "meta"?: { page, pageSize, total, totalPages } }`. Errors:
+`{ "error": { "code", "message", "details?" } }`. Common statuses: `400`
+malformed JSON, `401` not signed in, `403` forbidden (including cross-origin
+writes), `404` not found (also used for other users' private data), `409`
+duplicate, `413`/`415`/`422` invalid upload or data, `429` rate limited, `503`
+service/configuration unavailable.
 
-- `GET /api/hello` returns `{ "message": "Hello, world!" }`.
-- `GET /api/assignments` returns `{ "data": [] }` (placeholder until the
-  database is connected).
-- `POST /api/assignments` validates a JSON body with `title` (3-100
-  characters), optional `description` (up to 500 characters), `dueDate` (ISO
-  8601 date-time), and optional `status` (`todo`, `in-progress`, or `done`).
-  Responses: `201` with the validated data, `400` for malformed JSON, `422`
-  with per-field `details` for invalid data, and `500` for unexpected errors.
-  Nothing is stored yet.
-- Other planned API routes are documented in
-  [SPECIFICATION.md](./SPECIFICATION.md). They are not implemented yet.
+| Route                                      | Purpose                                                       |
+| ------------------------------------------ | ------------------------------------------------------------- |
+| `POST /api/auth/register`, `/login`        | Create account / sign in (rate limited)                       |
+| `POST /api/auth/logout`, `GET /api/auth/me`| Sign out / current user                                       |
+| `GET/POST /api/assignments`                | List (`q`, `course`, `status`, `sort`, `page`, `pageSize`) / create |
+| `GET /api/assignments/summary`             | Counts, completion rate, courses                              |
+| `GET/PATCH/DELETE /api/assignments/:id`    | Read / update / delete your own assignment                    |
+| `GET/POST /api/groups`                     | List (`q`, `subject`, `mine`, pagination) / create            |
+| `GET/PATCH/DELETE /api/groups/:id`         | Read / update / delete (owner or admin)                       |
+| `GET/POST/DELETE /api/groups/:id/members`  | List members / join / leave                                   |
+| `DELETE /api/groups/:id/members/:userId`   | Owner removes a member                                        |
+| `GET/POST /api/materials`                  | List (`q`, `subject`, pagination) / upload (`multipart/form-data`) |
+| `GET/PATCH/DELETE /api/materials/:id`      | Read / update / delete (uploader or admin)                    |
+| `GET /api/materials/:id/download`          | Download the file                                             |
+| `GET/PATCH /api/profile`                   | Read / update your profile                                    |
 
-## Known issues and planned work
+## Security notes
 
-- Authentication and file-storage providers still need to be selected.
-- Assignments are validated but not persisted; there is no database connection
-  yet.
-- Test coverage currently covers the validation schema and the assignments
-  API route only.
-- Persistent data workflows and the planned API routes are not implemented.
-- Confirm that the Project Board link is accessible to reviewers.
-- The seven open GitHub issues still need owners and must be added to the
-  Project Board.
+- Authorization is enforced in the services/route handlers, not just the UI.
+- Writes reject cross-origin requests (Origin check) on top of `SameSite=Lax`.
+- Uploads are checked by extension, size and file signature, names are
+  sanitised, and files are served with `nosniff` and as attachments.
+- Login/registration are rate limited. The limiter is **in memory**, so it is
+  per server instance (best effort on serverless).
+- Security headers are set in `next.config.ts`.
 
-## Project setup status
+## Remaining limitations
 
-The repository includes the Next.js App Router project, TypeScript, Tailwind
-CSS, ESLint, Prettier, and a Node.js `.gitignore`. we selected MongoDB
-and Vercel; authentication and file storage remain open decisions. See
-[CONTRIBUTING.md](./CONTRIBUTING.md) for the feature-branch and pull-request
-workflow. GitHub collaborator invitations and `main` branch protection are
-managed in repository settings.
+- No `script-src` Content-Security-Policy yet (needs per-request nonces).
+- Rate limiting is per instance; use a shared store (e.g. Redis) for strict
+  limits.
+- Files are stored in MongoDB (4 MB cap); move to object storage for larger
+  files.
+- No email verification or password reset.
+- No browser-based accessibility audit tooling (axe/Lighthouse) has been run.
+- Integration tests were run against FerretDB (MongoDB-compatible) in
+  development; CI uses real MongoDB.
+
+See [CONTRIBUTING.md](./CONTRIBUTING.md) for the branching and pull-request
+workflow.
