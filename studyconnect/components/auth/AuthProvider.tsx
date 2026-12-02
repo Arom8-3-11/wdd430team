@@ -56,7 +56,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setAuth({ status: "anonymous" });
       // Full page load on purpose: it discards all in-memory state of the old session.
       // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-      window.location.href = "/login";
+      window.location.href = "/welcome";
     }
   }, []);
 

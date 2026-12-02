@@ -12,6 +12,11 @@ export function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
   const hasSession = request.cookies.has(SESSION_COOKIE_NAME);
 
+  // The entry page for visitors without a session is the welcome/sign-in page.
+  if (!hasSession && pathname === "/") {
+    return NextResponse.redirect(new URL("/welcome", request.url));
+  }
+
   if (!hasSession) {
     const url = new URL("/login", request.url);
     url.searchParams.set("next", pathname + search);
@@ -23,6 +28,7 @@ export function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
+    "/",
     "/dashboard/:path*",
     "/assignments/:path*",
     "/groups/:path*",

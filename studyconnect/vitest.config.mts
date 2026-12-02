@@ -8,5 +8,8 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["tests/**/*.test.ts"],
+    // Gives every test file its own throw-away database (studyconnect_test_*),
+    // so tests can never read or write the real MONGODB_DB.
+    setupFiles: ["./tests/helpers/setup.ts"],
   },
 });

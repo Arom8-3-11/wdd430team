@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { useAuth } from "@/components/auth/AuthProvider";
+import Divider from "@/components/auth/Divider";
 import Field from "@/components/ui/Field";
 import { inputClass } from "@/components/ui/form-styles";
 import { primaryButton } from "@/components/ui/button-styles";
@@ -12,6 +13,14 @@ import type { UserDTO } from "@/lib/shared/types";
 import { loginSchema, registerSchema } from "@/lib/validations/auth";
 
 type Mode = "login" | "register";
+
+const OAUTH_ERRORS: Record<string, string> = {
+  oauth_failed:
+    "Social sign-in didn't work. Please try again or use your email.",
+  oauth_unavailable: "That sign-in option isn't available yet.",
+  oauth_email:
+    "Your provider account has no verified email, so we can't sign you in with it.",
+};
 
 const COPY = {
   login: {
@@ -36,13 +45,22 @@ const COPY = {
   },
 } as const;
 
-export default function AuthForm({ mode }: { mode: Mode }) {
+export default function AuthForm({
+  mode,
+  social,
+}: {
+  mode: Mode;
+  /** "Continue with GitHub/Google" buttons, rendered by a server component. */
+  social?: ReactNode;
+}) {
   const copy = COPY[mode];
   const router = useRouter();
   const searchParams = useSearchParams();
   const { auth, setUser } = useAuth();
   const [fields, setFields] = useState<Record<string, string>>({});
-  const [formError, setFormError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(
+    OAUTH_ERRORS[searchParams.get("error") ?? ""] ?? null,
+  );
   const [busy, setBusy] = useState(false);
 
   // Already signed in (for example after pressing Back): skip the form.
@@ -102,11 +120,18 @@ export default function AuthForm({ mode }: { mode: Mode }) {
       </h1>
       <p className="mt-2 text-slate-600">{copy.description}</p>
 
+      {social ? (
+        <div className="mt-8 space-y-5">
+          {social}
+          <Divider>or use your email</Divider>
+        </div>
+      ) : null}
+
       <form
         noValidate
         onSubmit={onSubmit}
         aria-busy={busy}
-        className="mt-8 space-y-5 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm sm:p-6"
+        className={`${social ? "mt-5" : "mt-8"} space-y-5 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm sm:p-6`}
       >
         {formError ? (
           <p
@@ -164,6 +189,17 @@ export default function AuthForm({ mode }: { mode: Mode }) {
             />
           )}
         </Field>
+
+        {mode === "login" ? (
+          <p className="-mt-2 text-right text-sm">
+            <Link
+              href="/forgot-password"
+              className="font-semibold text-emerald-800 underline"
+            >
+              Forgot your password?
+            </Link>
+          </p>
+        ) : null}
 
         <button
           type="submit"

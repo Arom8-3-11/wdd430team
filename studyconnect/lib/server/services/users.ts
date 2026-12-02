@@ -54,6 +54,12 @@ export async function authenticate(input: LoginInput): Promise<UserDoc | null> {
     return null;
   }
 
+  // Social-login accounts have no password until they use "Forgot password".
+  if (!user.passwordHash) {
+    await verifyAgainstDummy(input.password);
+    return null;
+  }
+
   return (await verifyPassword(input.password, user.passwordHash))
     ? user
     : null;

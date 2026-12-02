@@ -10,9 +10,21 @@ export type UserDoc = {
   email: string;
   /** Lower-cased email used for the unique index. */
   emailKey: string;
-  passwordHash: string;
+  /** null for accounts created through GitHub/Google (no password set yet). */
+  passwordHash: string | null;
+  /** Provider -> the provider's stable user id, for linked social logins. */
+  oauth?: Partial<Record<"github" | "google", string>>;
   role: UserRole;
   createdAt: Date;
+};
+
+export type PasswordResetDoc = {
+  _id: ObjectId;
+  /** SHA-256 of the emailed token. The raw token is never stored. */
+  tokenHash: string;
+  userId: ObjectId;
+  createdAt: Date;
+  expiresAt: Date;
 };
 
 export type SessionDoc = {
@@ -127,6 +139,7 @@ export async function collections() {
   return {
     users: db.collection<UserDoc>("users"),
     sessions: db.collection<SessionDoc>("sessions"),
+    passwordResets: db.collection<PasswordResetDoc>("passwordResets"),
     assignments: db.collection<AssignmentDoc>("assignments"),
     groups: db.collection<GroupDoc>("groups"),
     groupMembers: db.collection<GroupMemberDoc>("groupMembers"),
@@ -139,6 +152,10 @@ async function createIndexes(db: Db) {
   await Promise.all([
     db.collection("users").createIndex({ emailKey: 1 }, { unique: true }),
     db.collection("sessions").createIndex({ tokenHash: 1 }, { unique: true }),
+    db
+      .collection("passwordResets")
+      .createIndex({ tokenHash: 1 }, { unique: true }),
+    db.collection("passwordResets").createIndex({ userId: 1 }),
     db
       .collection("assignments")
       .createIndex({ ownerId: 1, dedupeKey: 1 }, { unique: true }),
@@ -161,12 +178,14 @@ async function createIndexes(db: Db) {
   // TTL index: MongoDB deletes expired sessions by itself. It is only a
   // cleanup aid (expiry is also checked on every request and when a new
   // session is created), so servers that lack TTL support don't block startup.
-  try {
-    await db
-      .collection("sessions")
-      .createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 });
-  } catch (error) {
-    console.warn("Could not create the sessions TTL index:", error);
+  for (const name of ["sessions", "passwordResets"]) {
+    try {
+      await db
+        .collection(name)
+        .createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+    } catch (error) {
+      console.warn(`Could not create the ${name} TTL index:`, error);
+    }
   }
 }
 

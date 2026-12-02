@@ -16,13 +16,7 @@ export type ApiResult<T> = { data: T; meta?: PageMeta };
 
 const GENERIC = "Something went wrong. Please try again.";
 
-/** Only same-site relative paths are valid redirect targets. */
-export function safeNextPath(
-  value: string | null | undefined,
-  fallback = "/dashboard",
-) {
-  return value && /^\/(?![/\\])/.test(value) ? value : fallback;
-}
+export { safeNextPath } from "@/lib/shared/paths";
 
 /**
  * Calls the JSON API. Sends the session cookie automatically (same origin),
