@@ -17,7 +17,33 @@ The Next.js application is in [`studyconnect/`](./studyconnect/).
 - [Contribution and branching guidelines](./CONTRIBUTING.md)
 - [GitHub issue backlog](./docs/ISSUE_BACKLOG.md)
 
+## Tech stack
+
+- [Next.js](https://nextjs.org/) (App Router) with React and TypeScript
+- Tailwind CSS for styling
+- [Zod](https://zod.dev/) for input validation
+- [Vitest](https://vitest.dev/) for automated tests
+- ESLint and Prettier for code quality
+- MongoDB (selected database) and Vercel (hosting)
+
+## Current features
+
+Implemented:
+
+- Responsive layout with header, footer, skip link, and keyboard-friendly
+  navigation
+- Student registration, sign-in, and profile management
+- Dashboard and assignments views with sample data, plus placeholder pages for
+  Study Groups and Materials
+- `POST /api/assignments` with input validation and consistent error responses
+  (no assignment persistence yet)
+
+Planned (see [SPECIFICATION.md](./SPECIFICATION.md)): persistent assignment
+CRUD, study groups, material sharing, and search.
+
 ## Local development
+
+Requirements: Node.js 20 or newer.
 
 First, set up environment variables (required for accounts and sign-in):
 
@@ -30,23 +56,68 @@ Fill in `MONGODB_URI` and `AUTH_SECRET` in `.env.local` following
 [docs/TECH_DECISIONS.md](./docs/TECH_DECISIONS.md). Never commit `.env.local`
 or real secrets — only `.env.example` (placeholders) is tracked.
 
-Then run these commands from the repository root (they forward to the
-`studyconnect` app), or run them directly inside `studyconnect`:
+Then return to the repository root and run:
 
 ```bash
+cd ..
 npm run install:app
 npm run dev
 ```
 
+Alternatively, run `npm install` and `npm run dev` inside `studyconnect`.
+
 The development server is available at [http://localhost:3000](http://localhost:3000).
 
-Before opening a pull request, run:
+### Environment variables
+
+Accounts and sign-in require `MONGODB_URI` and `AUTH_SECRET`. See
+`studyconnect/.env.example` for available variables and
+[docs/TECH_DECISIONS.md](./docs/TECH_DECISIONS.md) for setup details.
+
+### Scripts
+
+Run these commands inside `studyconnect`:
+
+| Command                | Purpose                                         |
+| ---------------------- | ----------------------------------------------- |
+| `npm run dev`          | Start the development server                    |
+| `npm run build`        | Create a production build                       |
+| `npm run lint`         | Run ESLint                                      |
+| `npm run typecheck`    | Run the TypeScript compiler without emitting    |
+| `npm test`             | Run the Vitest test suite once                  |
+| `npm run format:check` | Check formatting with Prettier                  |
+| `npm run check`        | Lint, typecheck, test, and build in one command |
+
+Before opening a pull request, run these commands inside `studyconnect`:
 
 ```bash
 npm run lint
+npm run typecheck
+npm test
 npm run format:check
 npm run build
 ```
+
+Lint, typecheck, tests, and build also run on every pull request through GitHub
+Actions (`.github/workflows/ci.yml`).
+
+## Project structure
+
+```text
+studyconnect/
+├── app/            # Routes, layouts, and API route handlers
+├── components/
+│   ├── layout/     # Header, Footer, navigation
+│   └── ui/         # Reusable UI pieces
+├── lib/            # Shared helpers (navigation, API responses)
+│   └── validations/# Zod schemas
+└── tests/          # Vitest tests
+```
+
+<!-- Add screenshots here after capturing them, e.g.:
+## Screenshots
+![Home page](./docs/screenshots/home.png)
+-->
 
 ## Repository
 
@@ -82,15 +153,22 @@ Implemented routes:
   (`401` when unauthenticated). Password hashes are never returned.
 - `PATCH /api/profile` updates the signed-in student's name and bio with
   server-side validation (`400`/`401` on failure).
-
-Remaining planned routes (assignments, groups, materials, search) and their
-purposes are documented in [SPECIFICATION.md](./SPECIFICATION.md). They are
-not implemented yet.
+- `GET /api/assignments` returns `{ "data": [] }` (placeholder until the
+  database is connected).
+- `POST /api/assignments` validates a JSON body with `title` (3-100
+  characters), optional `description` (up to 500 characters), `dueDate` (ISO
+  8601 date-time), and optional `status` (`todo`, `in-progress`, or `done`).
+  Responses: `201` with the validated data, `400` for malformed JSON, `422`
+  with per-field `details` for invalid data, and `500` for unexpected errors.
+  Nothing is stored yet.
+- Other planned API routes are documented in
+  [SPECIFICATION.md](./SPECIFICATION.md). They are not implemented yet.
 
 ## Known issues and planned work
 
-- Assignments, study groups, materials, and search workflows and their API
-  routes are not implemented yet.
+- Assignments are validated but not persisted; dashboard and assignment views
+  use sample data by default.
+- Study groups, materials, and search workflows are not implemented yet.
 - Material uploads (Vercel Blob) are decided but not implemented; the
   `BLOB_READ_WRITE_TOKEN` is only needed once issue #4 starts.
 - Confirm that the Project Board link is accessible to reviewers.
