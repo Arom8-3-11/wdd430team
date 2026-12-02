@@ -13,6 +13,7 @@ StudyConnect is a web application that helps college and university students org
 The Next.js application is in [`studyconnect/`](./studyconnect/).
 
 - [Project specification](./SPECIFICATION.md)
+- [Technical decisions (database, auth, file storage)](./docs/TECH_DECISIONS.md)
 - [Contribution and branching guidelines](./CONTRIBUTING.md)
 - [GitHub issue backlog](./docs/ISSUE_BACKLOG.md)
 
@@ -31,34 +32,51 @@ Implemented:
 
 - Responsive layout with header, footer, skip link, and keyboard-friendly
   navigation
-- Landing page and placeholder pages for Assignments, Study Groups, and
-  Materials
+- Student registration, sign-in, and profile management
+- Dashboard and assignments views with sample data, plus placeholder pages for
+  Study Groups and Materials
 - `POST /api/assignments` with input validation and consistent error responses
-  (no database yet)
+  (no assignment persistence yet)
 
-Planned (see [SPECIFICATION.md](./SPECIFICATION.md)): authentication,
-assignment CRUD, study groups, material sharing, and search.
+Planned (see [SPECIFICATION.md](./SPECIFICATION.md)): persistent assignment
+CRUD, study groups, material sharing, and search.
 
 ## Local development
 
 Requirements: Node.js 20 or newer.
 
-Run these commands from the `studyconnect` directory:
+First, set up environment variables (required for accounts and sign-in):
 
 ```bash
-npm install
+cd studyconnect
+cp .env.example .env.local   # Windows PowerShell: Copy-Item .env.example .env.local
+```
+
+Fill in `MONGODB_URI` and `AUTH_SECRET` in `.env.local` following
+[docs/TECH_DECISIONS.md](./docs/TECH_DECISIONS.md). Never commit `.env.local`
+or real secrets — only `.env.example` (placeholders) is tracked.
+
+Then return to the repository root and run:
+
+```bash
+cd ..
+npm run install:app
 npm run dev
 ```
+
+Alternatively, run `npm install` and `npm run dev` inside `studyconnect`.
 
 The development server is available at [http://localhost:3000](http://localhost:3000).
 
 ### Environment variables
 
-No environment variables are required yet. When the database and
-authentication providers are configured, create a `studyconnect/.env.local` file with
-the values and document the variable names here. Never commit `.env.local`.
+Accounts and sign-in require `MONGODB_URI` and `AUTH_SECRET`. See
+`studyconnect/.env.example` for available variables and
+[docs/TECH_DECISIONS.md](./docs/TECH_DECISIONS.md) for setup details.
 
 ### Scripts
+
+Run these commands inside `studyconnect`:
 
 | Command                | Purpose                                         |
 | ---------------------- | ----------------------------------------------- |
@@ -70,7 +88,7 @@ the values and document the variable names here. Never commit `.env.local`.
 | `npm run format:check` | Check formatting with Prettier                  |
 | `npm run check`        | Lint, typecheck, test, and build in one command |
 
-Before opening a pull request, run:
+Before opening a pull request, run these commands inside `studyconnect`:
 
 ```bash
 npm run lint
@@ -80,8 +98,8 @@ npm run format:check
 npm run build
 ```
 
-The same checks run automatically on every pull request through GitHub Actions
-(`.github/workflows/ci.yml`).
+Lint, typecheck, tests, and build also run on every pull request through GitHub
+Actions (`.github/workflows/ci.yml`).
 
 ## Project structure
 
@@ -116,14 +134,25 @@ URLs may require Vercel sign-in.
 
 To deploy, import this repository into Vercel, set the project root directory
 to `studyconnect`, and deploy using the existing Next.js build configuration.
-Add any required environment variables after the team selects authentication
-and file-storage providers. Do not commit secrets to the repository.
+Set the environment variables listed in
+[docs/TECH_DECISIONS.md](./docs/TECH_DECISIONS.md) (`MONGODB_URI`,
+`AUTH_SECRET`, and later `BLOB_READ_WRITE_TOKEN`) in the Vercel project
+settings. Do not commit secrets to the repository.
 
 ## API documentation
 
-Errors always use this shape: `{ "error": { "code", "message", "details?" } }`.
+Implemented routes:
 
-- `GET /api/hello` returns `{ "message": "Hello, world!" }`.
+- `GET /api/hello` returns `{ "message": "Hello, world!" }` (scaffold check).
+- `POST /api/auth/register` creates a student account. Validates name, email,
+  and password server-side; returns `400` with field errors, `409` for a
+  duplicate email, or `201` with the new profile.
+- `GET|POST /api/auth/*` (Auth.js) handles sign-in, sign-out, and session
+  management for the credentials provider.
+- `GET /api/profile` returns the signed-in student's own profile
+  (`401` when unauthenticated). Password hashes are never returned.
+- `PATCH /api/profile` updates the signed-in student's name and bio with
+  server-side validation (`400`/`401` on failure).
 - `GET /api/assignments` returns `{ "data": [] }` (placeholder until the
   database is connected).
 - `POST /api/assignments` validates a JSON body with `title` (3-100
@@ -137,12 +166,11 @@ Errors always use this shape: `{ "error": { "code", "message", "details?" } }`.
 
 ## Known issues and planned work
 
-- Authentication and file-storage providers still need to be selected.
-- Assignments are validated but not persisted; there is no database connection
-  yet.
-- Test coverage currently covers the validation schema and the assignments
-  API route only.
-- Persistent data workflows and the planned API routes are not implemented.
+- Assignments are validated but not persisted; dashboard and assignment views
+  use sample data by default.
+- Study groups, materials, and search workflows are not implemented yet.
+- Material uploads (Vercel Blob) are decided but not implemented; the
+  `BLOB_READ_WRITE_TOKEN` is only needed once issue #4 starts.
 - Confirm that the Project Board link is accessible to reviewers.
 - The seven open GitHub issues still need owners and must be added to the
   Project Board.
@@ -150,8 +178,10 @@ Errors always use this shape: `{ "error": { "code", "message", "details?" } }`.
 ## Project setup status
 
 The repository includes the Next.js App Router project, TypeScript, Tailwind
-CSS, ESLint, Prettier, and a Node.js `.gitignore`. we selected MongoDB
-and Vercel; authentication and file storage remain open decisions. See
+CSS, ESLint, Prettier, and a Node.js `.gitignore`. The team selected MongoDB
+Atlas, Auth.js v5 (credentials), Vercel Blob, and Vercel hosting — see
+[docs/TECH_DECISIONS.md](./docs/TECH_DECISIONS.md). Student registration,
+sign-in, and profile management are implemented. See
 [CONTRIBUTING.md](./CONTRIBUTING.md) for the feature-branch and pull-request
 workflow. GitHub collaborator invitations and `main` branch protection are
 managed in repository settings.
