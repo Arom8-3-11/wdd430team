@@ -21,6 +21,11 @@ export const materialMetaSchema = z.object({
     .trim()
     .max(500, "Description must have at most 500 characters.")
     .default(""),
+  notes: z
+    .string()
+    .trim()
+    .max(5000, "Notes must have at most 5000 characters.")
+    .default(""),
 });
 
 export const materialUpdateSchema = z
@@ -28,6 +33,7 @@ export const materialUpdateSchema = z
     title: materialMetaSchema.shape.title.optional(),
     subject: materialMetaSchema.shape.subject.optional(),
     description: materialMetaSchema.shape.description.unwrap().optional(),
+    notes: materialMetaSchema.shape.notes.unwrap().optional(),
   })
   .refine((value) => Object.values(value).some((v) => v !== undefined), {
     message: "Provide at least one field to update.",

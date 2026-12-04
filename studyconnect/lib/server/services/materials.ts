@@ -1,5 +1,5 @@
 import type { MaterialDTO } from "@/lib/shared/types";
-import { Binary, ObjectId, type Filter } from "mongodb";
+import { ObjectId, type Filter } from "mongodb";
 import { pageMeta, skipFor } from "@/lib/server/pagination";
 import {
   collections,
@@ -8,12 +8,14 @@ import {
   type UserDoc,
 } from "@/lib/server/db";
 import {
+  ApiError,
   conflict,
   forbidden,
   notFound,
   isDuplicateKeyError,
 } from "@/lib/server/errors";
 import type { ValidatedFile } from "@/lib/server/files";
+import { deleteBlob, readBlob, uploadMaterialBlob } from "@/lib/server/storage";
 import { namesById } from "@/lib/server/services/users";
 import type {
   MaterialMetaInput,
@@ -35,9 +37,10 @@ async function toDTOs(
     title: m.title,
     subject: m.subject,
     description: m.description,
-    fileName: m.fileName,
-    mimeType: m.mimeType,
-    sizeBytes: m.sizeBytes,
+    notes: m.notes ?? "",
+    fileName: m.fileName ?? null,
+    mimeType: m.mimeType ?? null,
+    sizeBytes: m.sizeBytes ?? null,
     uploaderName: names.get(m.ownerId.toHexString()) ?? "Unknown",
     isOwner: m.ownerId.equals(user._id),
     createdAt: m.createdAt.toISOString(),
@@ -59,7 +62,12 @@ export async function listMaterials(user: UserDoc, query: MaterialQuery) {
 
   if (query.q) {
     const rx = { $regex: escapeRegex(query.q), $options: "i" };
-    filter.$or = [{ title: rx }, { subject: rx }, { description: rx }];
+    filter.$or = [
+      { title: rx },
+      { subject: rx },
+      { description: rx },
+      { notes: rx },
+    ];
   }
 
   const [items, total] = await Promise.all([
@@ -92,9 +100,15 @@ export async function getMaterial(user: UserDoc, id: ObjectId) {
 export async function createMaterial(
   user: UserDoc,
   meta: MaterialMetaInput,
-  file: ValidatedFile,
+  file: ValidatedFile | null,
 ) {
-  const { materials, materialFiles } = await collections();
+  const { materials } = await collections();
+
+  // Upload to Vercel Blob first; a failed upload leaves no database row.
+  const stored = file
+    ? await uploadMaterialBlob(file.fileName, file.bytes, file.mimeType)
+    : null;
+
   const now = new Date();
   const doc: MaterialDoc = {
     _id: new ObjectId(),
@@ -102,10 +116,16 @@ export async function createMaterial(
     title: meta.title,
     subject: meta.subject,
     description: meta.description,
-    fileName: file.fileName,
-    mimeType: file.mimeType,
-    sizeBytes: file.bytes.length,
-    fileSha256: file.sha256,
+    notes: meta.notes,
+    ...(file && stored
+      ? {
+          fileName: file.fileName,
+          mimeType: file.mimeType,
+          sizeBytes: file.bytes.length,
+          fileSha256: file.sha256,
+          blobUrl: stored.url,
+        }
+      : {}),
     createdAt: now,
     updatedAt: now,
   };
@@ -113,22 +133,13 @@ export async function createMaterial(
   try {
     await materials.insertOne(doc);
   } catch (error) {
+    if (stored) await deleteBlob(stored.url);
     if (isDuplicateKeyError(error)) {
       throw conflict(
         "DUPLICATE_MATERIAL",
         "You already shared this exact file.",
       );
     }
-    throw error;
-  }
-
-  try {
-    await materialFiles.insertOne({
-      _id: doc._id,
-      data: new Binary(file.bytes),
-    });
-  } catch (error) {
-    await materials.deleteOne({ _id: doc._id });
     throw error;
   }
 
@@ -144,6 +155,16 @@ export async function updateMaterial(
   if (!canManage(user, material))
     throw forbidden("Only the uploader can edit this material.");
 
+  const notes = input.notes ?? material.notes ?? "";
+  if (!material.fileName && !notes) {
+    throw new ApiError(
+      422,
+      "VALIDATION_ERROR",
+      "This material has no file, so it needs notes.",
+      [{ field: "notes", message: "Notes are required without a file." }],
+    );
+  }
+
   const { materials } = await collections();
   const updated = await materials.findOneAndUpdate(
     { _id: id },
@@ -152,6 +173,7 @@ export async function updateMaterial(
         title: input.title ?? material.title,
         subject: input.subject ?? material.subject,
         description: input.description ?? material.description,
+        notes,
         updatedAt: new Date(),
       },
     },
@@ -169,14 +191,35 @@ export async function deleteMaterial(user: UserDoc, id: ObjectId) {
 
   const { materials, materialFiles } = await collections();
   await materials.deleteOne({ _id: id });
-  await materialFiles.deleteOne({ _id: id });
+  await materialFiles.deleteOne({ _id: id }); // legacy rows
+  if (material.blobUrl) await deleteBlob(material.blobUrl);
 }
 
 export async function readMaterialFile(id: ObjectId) {
   const material = await requireMaterial(id);
-  const { materialFiles } = await collections();
-  const file = await materialFiles.findOne({ _id: id });
-  if (!file) throw notFound("File");
 
-  return { material, bytes: Buffer.from(file.data.buffer) };
+  if (!material.fileName || !material.mimeType) {
+    throw new ApiError(
+      404,
+      "NO_FILE",
+      "This material has notes only; there is no file to download.",
+    );
+  }
+
+  let bytes: Buffer;
+  if (material.blobUrl) {
+    bytes = await readBlob(material.blobUrl);
+  } else {
+    // Legacy uploads stored before the move to Vercel Blob.
+    const { materialFiles } = await collections();
+    const file = await materialFiles.findOne({ _id: id });
+    if (!file) throw notFound("File");
+    bytes = Buffer.from(file.data.buffer);
+  }
+
+  return {
+    fileName: material.fileName,
+    mimeType: material.mimeType,
+    bytes,
+  };
 }

@@ -28,7 +28,7 @@ export default function MaterialCard({
           {material.subject}
         </p>
         <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold uppercase text-slate-700">
-          {getExtension(material.fileName)}
+          {material.fileName ? getExtension(material.fileName) : "notes"}
         </span>
       </div>
 
@@ -45,6 +45,15 @@ export default function MaterialCard({
         </p>
       ) : null}
 
+      {material.notes ? (
+        <details className="mt-3 rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-700">
+          <summary className="cursor-pointer font-medium text-emerald-900">
+            Notes
+          </summary>
+          <p className="mt-2 whitespace-pre-wrap leading-6">{material.notes}</p>
+        </details>
+      ) : null}
+
       <div className="mt-auto pt-5">
         <p className="border-t border-slate-100 pt-4 text-sm text-slate-700">
           Shared by {material.uploaderName} ·{" "}
@@ -52,18 +61,22 @@ export default function MaterialCard({
             {dateFormatter.format(new Date(material.createdAt))}
           </time>
           <span className="block text-xs text-slate-600">
-            {material.fileName} · {formatBytes(material.sizeBytes)}
+            {material.fileName && material.sizeBytes !== null
+              ? `${material.fileName} · ${formatBytes(material.sizeBytes)}`
+              : "Shared as notes"}
           </span>
         </p>
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          <a
-            href={`/api/materials/${material.id}/download`}
-            download={material.fileName}
-            className={secondaryButton}
-            aria-label={`Download ${material.title}`}
-          >
-            Download
-          </a>
+          {material.fileName ? (
+            <a
+              href={`/api/materials/${material.id}/download`}
+              download={material.fileName}
+              className={secondaryButton}
+              aria-label={`Download ${material.title}`}
+            >
+              Download
+            </a>
+          ) : null}
           {actions}
         </div>
       </div>
