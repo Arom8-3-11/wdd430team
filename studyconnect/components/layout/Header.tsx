@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import AuthNav from "@/components/AuthNav";
 import MainNav from "./MainNav";
+import UserMenu from "./UserMenu";
 
 export default function Header() {
   return (
@@ -14,13 +15,9 @@ export default function Header() {
           StudyConnect
         </Link>
 
-        <MainNav />
-        <div className="flex items-center gap-3 text-sm font-medium">
-          <Suspense
-            fallback={<span className="text-sm text-emerald-100">…</span>}
-          >
-            <AuthNav />
-          </Suspense>
+        <div className="flex items-center gap-1 md:gap-3">
+          <MainNav />
+          <UserMenu />
         </div>
       </div>
     </header>

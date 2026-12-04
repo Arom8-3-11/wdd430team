@@ -1,12 +1,11 @@
-import PagePlaceholder from "@/components/ui/PagePlaceholder";
+import type { Metadata } from "next";
+import GroupsView from "@/components/groups/GroupsView";
+
+export const metadata: Metadata = {
+  title: "Study Groups | StudyConnect",
+  description: "Find, create and join study groups with your classmates.",
+};
 
 export default function GroupsPage() {
-  return (
-    <PagePlaceholder
-      title="Study Groups"
-      intro="Connect with classmates and learn together."
-      sectionTitle="Find Your Study Group"
-      message="Study groups will appear here once group creation and membership features are implemented."
-    />
-  );
+  return <GroupsView />;
 }

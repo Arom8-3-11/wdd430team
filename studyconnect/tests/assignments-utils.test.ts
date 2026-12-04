@@ -1,15 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
-  filterAssignments,
+  fromLocalInputValue,
   getDashboardGroups,
   getDisplayStatus,
   getDueLabel,
-  sortAssignments,
-  summarizeAssignments,
+  toLocalInputValue,
   type Assignment,
 } from "@/lib/assignments";
-import { parseAssignmentsResponse } from "@/lib/assignments-source";
-import { createSampleAssignments } from "@/lib/sample-assignments";
 
 // Local-time dates so the tests don't depend on the machine's time zone.
 const now = new Date(2026, 10, 26, 12, 0).getTime();
@@ -21,6 +18,7 @@ function make(overrides: Partial<Assignment>): Assignment {
     id: "a",
     title: "Task",
     description: "",
+    course: "",
     dueDate: at(30),
     status: "todo",
     ...overrides,
@@ -65,64 +63,30 @@ describe("getDueLabel", () => {
   });
 });
 
-describe("summaries, sorting and filtering", () => {
-  const list = createSampleAssignments(now);
-
-  it("counts each status and the completion rate", () => {
-    expect(summarizeAssignments(list, now)).toEqual({
-      total: 9,
-      pending: 4,
-      completed: 3,
-      overdue: 2,
-      completionRate: 33,
-    });
-    expect(summarizeAssignments([], now).completionRate).toBe(0);
-  });
-
-  it("sorts overdue first, then pending soonest-first, then completed", () => {
-    const statuses = sortAssignments(list, now).map((a) =>
-      getDisplayStatus(a, now),
-    );
-    expect(statuses).toEqual([
-      "overdue",
-      "overdue",
-      "pending",
-      "pending",
-      "pending",
-      "pending",
-      "completed",
-      "completed",
-      "completed",
-    ]);
-  });
-
-  it("filters by display status", () => {
-    expect(filterAssignments(list, "overdue", now)).toHaveLength(2);
-    expect(filterAssignments(list, "all", now)).toHaveLength(9);
-  });
-
-  it("groups dashboard work into needs-attention and upcoming", () => {
+describe("dashboard grouping", () => {
+  it("splits open work into needs-attention and upcoming, soonest first", () => {
+    const list = [
+      make({ id: "far", dueDate: at(30) }),
+      make({ id: "late", dueDate: at(20) }),
+      make({ id: "today", dueDate: at(26, 18) }),
+      make({ id: "soon", dueDate: at(29) }),
+      make({ id: "done", status: "done", dueDate: at(20) }),
+    ];
     const { needsAttention, upcoming } = getDashboardGroups(list, now);
-    expect(needsAttention).toHaveLength(3); // 2 overdue + due today
-    expect(upcoming).toHaveLength(3);
+    expect(needsAttention.map((a) => a.id)).toEqual(["late", "today"]);
+    expect(upcoming.map((a) => a.id)).toEqual(["soon", "far"]);
   });
 });
 
-describe("parseAssignmentsResponse", () => {
-  it("reads the API envelope and skips malformed entries", () => {
-    const result = parseAssignmentsResponse({
-      data: [
-        { title: "Essay", dueDate: "2026-12-01T10:00:00Z", status: "todo" },
-        { title: "Bad date", dueDate: "nope", status: "todo" },
-        { title: "Bad status", dueDate: "2026-12-01T10:00:00Z", status: "x" },
-      ],
-    });
-    expect(result).toHaveLength(1);
-    expect(result[0]).toMatchObject({ id: "assignment-0", description: "" });
+describe("local date input helpers", () => {
+  it("round-trips a datetime-local value", () => {
+    const iso = fromLocalInputValue("2026-12-01T09:30");
+    expect(toLocalInputValue(iso)).toBe("2026-12-01T09:30");
   });
 
-  it("throws when the envelope is wrong", () => {
-    expect(() => parseAssignmentsResponse({ error: {} })).toThrow();
-    expect(() => parseAssignmentsResponse(null)).toThrow();
+  it("returns empty strings for invalid input", () => {
+    expect(fromLocalInputValue("")).toBe("");
+    expect(fromLocalInputValue("nope")).toBe("");
+    expect(toLocalInputValue("nope")).toBe("");
   });
 });

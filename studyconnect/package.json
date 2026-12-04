@@ -15,7 +15,7 @@
     "check": "npm run lint && npm run typecheck && npm run test && npm run build"
   },
   "dependencies": {
-    "bcryptjs": "^3.0.3",
+    "geist": "^1.9.2",
     "mongodb": "^7.9.1",
     "next": "16.4.5",
     "next-auth": "^5.0.0-beta.32",

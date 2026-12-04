@@ -5,6 +5,13 @@ export type ApiFieldError = {
   message: string;
 };
 
+export type PageMeta = {
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
+};
+
 export type ApiErrorBody = {
   error: {
     code: string;
@@ -13,8 +20,12 @@ export type ApiErrorBody = {
   };
 };
 
-export function ok<T>(data: T, status = 200) {
-  return Response.json({ data }, { status });
+type OkOptions = { meta?: PageMeta; headers?: HeadersInit };
+
+/** Success envelope: `{ data }`, plus `meta` for paginated lists. */
+export function ok<T>(data: T, status = 200, options: OkOptions = {}) {
+  const body = options.meta ? { data, meta: options.meta } : { data };
+  return Response.json(body, { status, headers: options.headers });
 }
 
 export function fail(
