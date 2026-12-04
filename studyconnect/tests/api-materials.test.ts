@@ -167,7 +167,9 @@ describe.skipIf(!HAS_DB)("materials API", () => {
     const nothingShared = await post(cookie, form);
     expect(nothingShared.status).toBe(422);
     expect(nothingShared.json.error.details[0].field).toBe("file");
-    expect(nothingShared.json.error.message).toBe("Attach a file or add notes.");
+    expect(nothingShared.json.error.message).toBe(
+      "Attach a file or add notes.",
+    );
   });
 
   it("shares notes-only materials and explains the missing download", async () => {

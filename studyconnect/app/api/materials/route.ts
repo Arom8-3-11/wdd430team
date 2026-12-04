@@ -50,12 +50,9 @@ export const POST = apiRoute({}, async ({ request, user }) => {
       : null;
 
   if (!file && !meta.notes) {
-    throw new ApiError(
-      422,
-      "VALIDATION_ERROR",
-      "Attach a file or add notes.",
-      [{ field: "file", message: "Attach a file or add notes." }],
-    );
+    throw new ApiError(422, "VALIDATION_ERROR", "Attach a file or add notes.", [
+      { field: "file", message: "Attach a file or add notes." },
+    ]);
   }
 
   const validated = file ? await validateUpload(file) : null;
