@@ -13,6 +13,7 @@ StudyConnect is a web application that helps college and university students org
 The Next.js application is in [`studyconnect/`](./studyconnect/).
 
 - [Project specification](./SPECIFICATION.md)
+- [Technical decisions (database, auth, file storage)](./docs/TECH_DECISIONS.md)
 - [Contribution and branching guidelines](./CONTRIBUTING.md)
 - [GitHub issue backlog](./docs/ISSUE_BACKLOG.md)
 
@@ -48,13 +49,15 @@ The Next.js application is in [`studyconnect/`](./studyconnect/).
 Requirements: Node.js 20 or newer and a MongoDB database (a free
 [Atlas](https://www.mongodb.com/atlas) cluster or a local `mongod`).
 
-Run these commands from the `studyconnect` directory:
+First, set up environment variables (required for accounts and sign-in):
 
 ```bash
 npm install
 cp .env.example .env.local   # then set MONGODB_URI
 npm run dev
 ```
+
+Alternatively, run `npm install` and `npm run dev` inside `studyconnect`.
 
 The development server is available at [http://localhost:3000](http://localhost:3000).
 Indexes (unique email, sessions TTL, ownership/search indexes) are created
@@ -80,6 +83,8 @@ db.users.updateOne({ emailKey: "you@example.com" }, { $set: { role: "admin" } })
 ```
 
 ### Scripts
+
+Run these commands inside `studyconnect`:
 
 | Command                | Purpose                                         |
 | ---------------------- | ----------------------------------------------- |
