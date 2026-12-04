@@ -43,6 +43,7 @@ async function toDTOs(
     sizeBytes: m.sizeBytes ?? null,
     uploaderName: names.get(m.ownerId.toHexString()) ?? "Unknown",
     isOwner: m.ownerId.equals(user._id),
+    canManage: canManage(user, m),
     createdAt: m.createdAt.toISOString(),
   }));
 }

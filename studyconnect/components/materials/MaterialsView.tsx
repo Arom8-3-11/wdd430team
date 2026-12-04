@@ -165,7 +165,7 @@ export default function MaterialsView() {
                     <MaterialCard
                       material={material}
                       actions={
-                        material.isOwner ? (
+                        material.canManage ? (
                           <>
                             <button
                               type="button"

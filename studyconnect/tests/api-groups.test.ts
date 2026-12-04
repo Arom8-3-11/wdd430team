@@ -188,6 +188,24 @@ describe.skipIf(!HAS_DB)("study groups API", () => {
     await makeAdmin("admin@example.com");
     const id = (await make(owner.cookie)).json.data.id as string;
 
+    const adminView = await call(group.GET, "GET", "/x", {
+      cookie: admin.cookie,
+      params: { id },
+    });
+    expect(adminView.json.data).toMatchObject({
+      isOwner: false,
+      isMember: false,
+      canManage: true,
+    });
+    expect(
+      (
+        await call(members.GET, "GET", "/x", {
+          cookie: admin.cookie,
+          params: { id },
+        })
+      ).status,
+    ).toBe(200);
+
     const del = await call(group.DELETE, "DELETE", "/x", {
       cookie: admin.cookie,
       params: { id },

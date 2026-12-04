@@ -35,8 +35,8 @@ The Next.js application is in [`studyconnect/`](./studyconnect/).
 - **Assignments** (private to each user): create, edit, delete, change status,
   search, filter (pending / overdue / completed), filter by course, sort and
   paginate. "Overdue" is derived from the due date, never stored.
-- **Study groups**: create, edit, delete (owner only), join and leave, owner can
-  remove members. Member lists are visible to members only.
+- **Study groups**: create, edit, delete, join and leave. Owners and admins can
+  manage groups and remove members; member lists are visible to members and admins.
 - **Study materials**: upload (PDF, TXT, MD, PNG, JPG, DOCX, PPTX, XLSX, max
   4 MB), search, filter by subject, download. Only the uploader (or an admin)
   can edit or delete.

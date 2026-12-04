@@ -268,6 +268,16 @@ describe.skipIf(!HAS_DB)("materials API", () => {
       .id as string;
 
     const asOther = { cookie: other.cookie, params: { id } };
+    const otherView = await call(material.GET, "GET", "/x", asOther);
+    expect(otherView.json.data.canManage).toBe(false);
+    const adminView = await call(material.GET, "GET", "/x", {
+      cookie: admin.cookie,
+      params: { id },
+    });
+    expect(adminView.json.data).toMatchObject({
+      isOwner: false,
+      canManage: true,
+    });
     expect(
       (
         await call(material.PATCH, "PATCH", "/x", {
