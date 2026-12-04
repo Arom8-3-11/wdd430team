@@ -184,7 +184,7 @@ export default function AssignmentsView() {
           <span className="sr-only">Loading assignments...</span>
           <AssignmentListSkeleton />
         </div>
-      )}
+      ) : null}
 
       {list.state.status === "error" ? (
         <ErrorState
@@ -192,7 +192,7 @@ export default function AssignmentsView() {
           message={list.state.message}
           onRetry={refresh}
         />
-      )}
+      ) : null}
 
       {list.state.status === "success" ? (
         <div

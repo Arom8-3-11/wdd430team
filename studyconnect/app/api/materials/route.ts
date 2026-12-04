@@ -39,14 +39,25 @@ export const POST = apiRoute({}, async ({ request, user }) => {
     title: form.get("title") ?? undefined,
     subject: form.get("subject") ?? undefined,
     description: form.get("description") ?? undefined,
+    notes: form.get("notes") ?? undefined,
   });
 
-  const file = form.get("file");
-  if (!(file instanceof File)) {
-    throw new ApiError(422, "VALIDATION_ERROR", "A file is required.", [
-      { field: "file", message: "Choose a file to upload." },
-    ]);
+  // An untouched <input type="file"> submits an empty, nameless file.
+  const field = form.get("file");
+  const file =
+    field instanceof File && !(field.size === 0 && field.name === "")
+      ? field
+      : null;
+
+  if (!file && !meta.notes) {
+    throw new ApiError(
+      422,
+      "VALIDATION_ERROR",
+      "Attach a file or add notes.",
+      [{ field: "file", message: "Attach a file or add notes." }],
+    );
   }
 
-  return ok(await createMaterial(user, meta, await validateUpload(file)), 201);
+  const validated = file ? await validateUpload(file) : null;
+  return ok(await createMaterial(user, meta, validated), 201);
 });
