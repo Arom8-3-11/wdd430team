@@ -50,9 +50,7 @@ export default function MaterialCard({
           <summary className="cursor-pointer font-medium text-emerald-900">
             Notes
           </summary>
-          <p className="mt-2 whitespace-pre-wrap leading-6">
-            {material.notes}
-          </p>
+          <p className="mt-2 whitespace-pre-wrap leading-6">{material.notes}</p>
         </details>
       ) : null}
 
