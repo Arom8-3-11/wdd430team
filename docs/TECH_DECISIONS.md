@@ -56,10 +56,12 @@ dependency to learn mid-course.
 **Decision: Vercel Blob.** We already deploy on Vercel, so storage lives in the
 same dashboard with one environment variable.
 
-**Supported upload formats (for issue #4):** PDF (`.pdf`), Word documents
-(`.doc`, `.docx`), plain text/Markdown (`.txt`, `.md`), and images (`.png`,
-`.jpg`, `.jpeg`, `.webp`), with a 10 MB per-file limit. Uploads are validated
-server-side by extension and MIME type.
+**Supported upload formats (for issue #4):** PDF (`.pdf`), plain
+text/Markdown (`.txt`, `.md`), images (`.png`, `.jpg`, `.jpeg`), and Office
+Open XML documents (`.docx`, `.pptx`, `.xlsx`), with a 4 MB per-file limit
+(Vercel serverless functions cap request bodies near 4.5 MB). Uploads are
+validated server-side by extension, MIME type, and file signature. A material
+can also be shared as text notes without a file.
 
 ## Required environment variables
 
@@ -72,7 +74,7 @@ the Vercel project settings for deployments.
 | `MONGODB_DB` | Optional; defaults to `studyconnect` | Any database name; using one shared name keeps the team's data together. |
 | `AUTH_SECRET` | Signing session tokens (Auth.js) | Generate with `npx auth secret` or `openssl rand -base64 32`. Each environment can use a different value. |
 | `AUTH_TRUST_HOST` | Running `next start` locally (set to `true`) | Static value; Vercel deployments set the equivalent automatically. |
-| `BLOB_READ_WRITE_TOKEN` | Material uploads (issue #4, not yet implemented) | Vercel → Storage → Blob → create store → token. |
+| `BLOB_READ_WRITE_TOKEN` | Material file uploads (issue #4) | Vercel → Storage → Blob → create store → token. Notes-only materials work without it; file uploads return a clear "storage not configured" error until it is set. |
 
 ## Safe local setup (no secrets in git)
 

@@ -76,14 +76,20 @@ export type MaterialDoc = {
   title: string;
   subject: string;
   description: string;
-  fileName: string;
-  mimeType: string;
-  sizeBytes: number;
-  fileSha256: string;
+  /** Plain-text study notes. A material has a file, notes, or both. */
+  notes?: string;
+  /** File fields are absent for notes-only materials. */
+  fileName?: string;
+  mimeType?: string;
+  sizeBytes?: number;
+  fileSha256?: string;
+  /** Vercel Blob URL. Legacy rows stored bytes in `materialFiles` instead. */
+  blobUrl?: string;
   createdAt: Date;
   updatedAt: Date;
 };
 
+/** Legacy storage (pre-Vercel Blob); kept so old uploads stay downloadable. */
 export type MaterialFileDoc = {
   /** Same value as the owning material's `_id`. */
   _id: ObjectId;
@@ -169,9 +175,7 @@ async function createIndexes(db: Db) {
       .collection("groupMembers")
       .createIndex({ groupId: 1, userId: 1 }, { unique: true }),
     db.collection("groupMembers").createIndex({ userId: 1 }),
-    db
-      .collection("materials")
-      .createIndex({ ownerId: 1, fileSha256: 1 }, { unique: true }),
+    ensureMaterialDedupeIndex(db),
     db.collection("materials").createIndex({ createdAt: -1 }),
   ]);
 
@@ -186,6 +190,32 @@ async function createIndexes(db: Db) {
     } catch (error) {
       console.warn(`Could not create the ${name} TTL index:`, error);
     }
+  }
+}
+
+/**
+ * Unique per owner+file, but only for materials that actually have a file:
+ * notes-only materials have no `fileSha256` and must not collide with each
+ * other. Replaces the older non-partial version of the index if present.
+ */
+async function ensureMaterialDedupeIndex(db: Db) {
+  const create = () =>
+    db.collection("materials").createIndex(
+      { ownerId: 1, fileSha256: 1 },
+      {
+        unique: true,
+        partialFilterExpression: { fileSha256: { $exists: true } },
+      },
+    );
+
+  try {
+    await create();
+  } catch (error) {
+    const { code } = (error ?? {}) as { code?: number };
+    // 85/86: an index with the same keys but different options exists.
+    if (code !== 85 && code !== 86) throw error;
+    await db.collection("materials").dropIndex("ownerId_1_fileSha256_1");
+    await create();
   }
 }
 
