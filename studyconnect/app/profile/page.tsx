@@ -6,7 +6,8 @@ import { auth } from "@/auth";
 import ProfileManager from "@/components/ProfileManager";
 
 export const metadata: Metadata = {
-  title: "My Profile | StudyConnect",
+  robots: { index: false, follow: false },
+  title: "My Profile",
   description: "View and update your StudyConnect profile.",
 };
 

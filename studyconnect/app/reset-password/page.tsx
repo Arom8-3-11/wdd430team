@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import ResetPasswordForm from "@/components/auth/ResetPasswordForm";
 
 export const metadata: Metadata = {
-  title: "Reset password | StudyConnect",
+  title: "Reset password",
   // The URL contains a secret token: keep it out of search results and referrers.
   robots: { index: false },
   referrer: "no-referrer",
