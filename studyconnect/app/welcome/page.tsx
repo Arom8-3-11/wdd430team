@@ -26,7 +26,7 @@ export default function WelcomePage() {
       </Suspense>
 
       <div>
-        <p className="text-sm font-semibold uppercase tracking-wide text-emerald-800">
+        <p className="text-sm font-semibold uppercase tracking-wide text-emerald-900">
           StudyConnect
         </p>
         <h1 className="mt-2 text-4xl font-semibold tracking-tight text-slate-950 sm:text-5xl">
@@ -39,7 +39,7 @@ export default function WelcomePage() {
         <ul className="mt-6 space-y-3 text-slate-800">
           {points.map((point) => (
             <li key={point} className="flex gap-3">
-              <span aria-hidden="true" className="mt-1 text-emerald-700">
+              <span aria-hidden="true" className="mt-1 text-emerald-900">
                 ✓
               </span>
               {point}

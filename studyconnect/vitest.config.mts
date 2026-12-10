@@ -7,6 +7,7 @@ export default defineConfig({
   },
   test: {
     environment: "node",
+    server: { deps: { inline: ["next-auth"] } },
     include: ["tests/**/*.test.ts"],
     // Gives every test file its own throw-away database (studyconnect_test_*),
     // so tests can never read or write the real MONGODB_DB.

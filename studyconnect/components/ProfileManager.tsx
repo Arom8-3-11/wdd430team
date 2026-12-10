@@ -5,23 +5,18 @@ import { useRouter } from "next/navigation";
 import Alert from "./Alert";
 import FormField from "./FormField";
 import type { FieldErrors } from "@/lib/validation";
-
-interface Profile {
-  id: string;
-  name: string;
-  email: string;
-  bio: string;
-  createdAt: string;
-}
+import { ApiClientError, apiFetch, errorMessage } from "@/lib/client/api";
+import type { UserDTO } from "@/lib/shared/types";
+import { useAuth } from "@/components/auth/AuthProvider";
 
 export default function ProfileManager() {
   const router = useRouter();
-  const [profile, setProfile] = useState<Profile | null>(null);
+  const { setUser } = useAuth();
+  const [profile, setProfile] = useState<UserDTO | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
 
   const [name, setName] = useState("");
-  const [bio, setBio] = useState("");
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saveSuccess, setSaveSuccess] = useState(false);
@@ -33,30 +28,13 @@ export default function ProfileManager() {
 
     async function fetchProfile() {
       try {
-        const response = await fetch("/api/profile");
+        const { data } = await apiFetch<UserDTO>("/api/profile");
         if (cancelled) return;
-
-        if (response.status === 401) {
-          router.push("/signin");
-          return;
-        }
-
-        if (!response.ok) {
-          const data: { message?: string } = await response.json();
-          if (!cancelled) {
-            setLoadError(data.message ?? "Could not load your profile.");
-          }
-          return;
-        }
-
-        const data: { user: Profile } = await response.json();
-        if (cancelled) return;
-        setProfile(data.user);
-        setName(data.user.name);
-        setBio(data.user.bio);
-      } catch {
+        setProfile(data);
+        setName(data.name);
+      } catch (error) {
         if (!cancelled) {
-          setLoadError("Could not reach the server. Check your connection.");
+          setLoadError(errorMessage(error));
         }
       } finally {
         if (!cancelled) {
@@ -86,33 +64,19 @@ export default function ProfileManager() {
     setFieldErrors({});
 
     try {
-      const response = await fetch("/api/profile", {
+      const { data } = await apiFetch<UserDTO>("/api/profile", {
         method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, bio }),
+        json: { name },
       });
-
-      if (response.status === 401) {
-        router.push("/signin");
-        return;
-      }
-
-      if (!response.ok) {
-        const data: { message?: string; fieldErrors?: FieldErrors } =
-          await response.json();
-        setFieldErrors(data.fieldErrors ?? {});
-        setSaveError(data.message ?? "Could not save your profile.");
-        return;
-      }
-
-      const data: { user: Profile } = await response.json();
-      setProfile(data.user);
-      setName(data.user.name);
-      setBio(data.user.bio);
+      setProfile(data);
+      setName(data.name);
+      setUser(data);
       setSaveSuccess(true);
       router.refresh();
-    } catch {
-      setSaveError("Could not reach the server. Check your connection.");
+    } catch (error) {
+      if (error instanceof ApiClientError && error.fields.name)
+        setFieldErrors({ name: [error.fields.name] });
+      else setSaveError(errorMessage(error));
     } finally {
       setSaving(false);
     }
@@ -150,12 +114,6 @@ export default function ProfileManager() {
           <dt className="text-sm font-medium text-gray-500">Email</dt>
           <dd className="text-gray-900">{profile.email}</dd>
         </div>
-        <div>
-          <dt className="text-sm font-medium text-gray-500">Member since</dt>
-          <dd className="text-gray-900">
-            {new Date(profile.createdAt).toLocaleDateString()}
-          </dd>
-        </div>
       </dl>
 
       <form
@@ -180,16 +138,6 @@ export default function ProfileManager() {
           errors={fieldErrors.name}
           disabled={saving}
         />
-        <FormField
-          id="bio"
-          label="Bio (optional)"
-          value={bio}
-          onChange={setBio}
-          textarea
-          errors={fieldErrors.bio}
-          disabled={saving}
-        />
-
         <button
           type="submit"
           disabled={saving}

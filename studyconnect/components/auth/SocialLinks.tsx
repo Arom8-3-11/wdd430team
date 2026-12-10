@@ -1,6 +1,7 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
+import { signIn } from "next-auth/react";
 import { safeNextPath } from "@/lib/shared/paths";
 
 type Provider = { id: string; label: string; enabled: boolean };
@@ -18,7 +19,6 @@ const ICONS: Record<string, string> = {
 /** "Continue with GitHub / Google". Unconfigured providers are shown disabled. */
 export default function SocialLinks({ providers }: { providers: Provider[] }) {
   const next = safeNextPath(useSearchParams().get("next"), "");
-  const query = next ? `?next=${encodeURIComponent(next)}` : "";
 
   return (
     <div className="space-y-3">
@@ -34,16 +34,18 @@ export default function SocialLinks({ providers }: { providers: Provider[] }) {
           </svg>
         );
 
-        // A normal link (full navigation): the OAuth flow leaves the app.
         return p.enabled ? (
-          <a
+          <button
             key={p.id}
-            href={`/api/auth/oauth/${p.id}${query}`}
+            type="button"
+            onClick={() =>
+              void signIn(p.id, { callbackUrl: next || "/dashboard" })
+            }
             className={`${base} border-slate-300 bg-white text-slate-900 hover:bg-slate-50`}
           >
             {icon}
             Continue with {p.label}
-          </a>
+          </button>
         ) : (
           <span
             key={p.id}

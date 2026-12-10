@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
+import { headers } from "next/headers";
 import { connection } from "next/server";
-import { auth } from "@/auth";
+import { getUserFromRequest } from "@/lib/server/session";
 import ProfileManager from "@/components/ProfileManager";
 
 export const metadata: Metadata = {
@@ -14,9 +15,11 @@ export const metadata: Metadata = {
 // Session reads must happen inside a <Suspense> boundary (Cache Components).
 async function ProfileGate() {
   await connection();
-  const session = await auth();
-  if (!session?.user) {
-    redirect("/signin");
+  const user = await getUserFromRequest(
+    new Request("http://localhost", { headers: await headers() }),
+  );
+  if (!user) {
+    redirect("/login?next=%2Fprofile");
   }
   return <ProfileManager />;
 }

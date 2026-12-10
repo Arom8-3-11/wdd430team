@@ -1,6 +1,4 @@
 import Link from "next/link";
-import { Suspense } from "react";
-import AuthNav from "@/components/AuthNav";
 import MainNav from "./MainNav";
 import UserMenu from "./UserMenu";
 

@@ -10,6 +10,7 @@ import {
   type ReactNode,
 } from "react";
 import { apiFetch } from "@/lib/client/api";
+import { signOut as authSignOut } from "next-auth/react";
 import type { UserDTO } from "@/lib/shared/types";
 
 type AuthState =
@@ -50,14 +51,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const signOut = useCallback(async () => {
-    try {
-      await apiFetch("/api/auth/logout", { method: "POST" });
-    } finally {
-      setAuth({ status: "anonymous" });
-      // Full page load on purpose: it discards all in-memory state of the old session.
-      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-      window.location.href = "/welcome";
-    }
+    await apiFetch("/api/auth/logout", { method: "POST" });
+    await authSignOut({ redirect: false });
+    setAuth({ status: "anonymous" });
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+    window.location.href = "/welcome";
   }, []);
 
   const value = useMemo(
