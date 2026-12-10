@@ -9,7 +9,7 @@ import { ToastProvider } from "@/components/ui/Toast";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "StudyConnect",
+  title: { default: "StudyConnect", template: "%s | StudyConnect" },
   description:
     "Organize academic work, share study materials, and connect with classmates.",
 };

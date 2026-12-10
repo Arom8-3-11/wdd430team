@@ -4,7 +4,7 @@ import { connection } from "next/server";
 import ForgotPasswordForm from "@/components/auth/ForgotPasswordForm";
 import { canSendResetEmails } from "@/lib/server/mail";
 
-export const metadata: Metadata = { title: "Forgot password | StudyConnect" };
+export const metadata: Metadata = { title: "Forgot password" };
 
 async function Form() {
   await connection(); // read the mail settings per request, not at build time

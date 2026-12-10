@@ -7,7 +7,7 @@ import SocialButtons from "@/components/auth/SocialButtons";
 import { primaryButton, secondaryButton } from "@/components/ui/button-styles";
 
 export const metadata: Metadata = {
-  title: "Welcome | StudyConnect",
+  title: "Welcome",
   description:
     "Sign in or create an account to manage assignments, join study groups and share materials.",
 };

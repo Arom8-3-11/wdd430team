@@ -7,7 +7,7 @@ import { auth } from "@/auth";
 import SignInForm from "@/components/SignInForm";
 
 export const metadata: Metadata = {
-  title: "Sign in | StudyConnect",
+  title: "Sign in",
   description: "Sign in to your StudyConnect account.",
 };
 
