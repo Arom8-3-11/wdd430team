@@ -222,7 +222,7 @@ export default function MaterialsView() {
       <ConfirmDialog
         open={deleting !== null}
         title="Delete material?"
-        message={`“${deleting?.title ?? ""}” and its file will be permanently deleted for everyone. This can't be undone.`}
+        message={`“${deleting?.title ?? ""}” will be permanently deleted for everyone, including any attached file. This can't be undone.`}
         confirmLabel="Delete material"
         onConfirm={confirmDelete}
         onCancel={() => setDeleting(null)}
