@@ -1,4 +1,5 @@
 # StudyConnect
+
 StudyConnect is a web application that helps college and university students organize their academic activities and collaborate by sharing study materials, managing assignments, and connecting through study groups.
 
 ## Team
@@ -35,8 +36,8 @@ The Next.js application is in [`studyconnect/`](./studyconnect/).
 - **Assignments** (private to each user): create, edit, delete, change status,
   search, filter (pending / overdue / completed), filter by course, sort and
   paginate. "Overdue" is derived from the due date, never stored.
-- **Study groups**: create, edit, delete (owner only), join and leave, owner can
-  remove members. Member lists are visible to members only.
+- **Study groups**: create, edit, delete, join and leave. Owners and admins can
+  manage groups and remove members; member lists are visible to members and admins.
 - **Study materials**: upload (PDF, TXT, MD, PNG, JPG, DOCX, PPTX, XLSX, max
   4 MB), search, filter by subject, download. Only the uploader (or an admin)
   can edit or delete.
@@ -53,9 +54,13 @@ First, set up environment variables (required for accounts and sign-in):
 
 ```bash
 npm install
-cp .env.example .env.local   # then set MONGODB_URI
+cp .env.example .env.local   # then set MONGODB_URI and AUTH_SECRET
 npm run dev
 ```
+
+Generate a local `AUTH_SECRET` with
+`node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`
+and put the output only in `.env.local` (never in git).
 
 Alternatively, run `npm install` and `npm run dev` inside `studyconnect`.
 
@@ -65,10 +70,12 @@ automatically on first connection.
 
 ### Environment variables
 
-| Variable      | Required | Purpose                                              |
-| ------------- | -------- | ---------------------------------------------------- |
-| `MONGODB_URI` | yes      | MongoDB connection string                            |
-| `MONGODB_DB`  | no       | Database name (default `studyconnect`)               |
+| Variable                | Required         | Purpose                                                 |
+| ----------------------- | ---------------- | ------------------------------------------------------- |
+| `MONGODB_URI`           | yes              | MongoDB connection string                               |
+| `MONGODB_DB`            | no               | Database name (default `studyconnect`)                  |
+| `AUTH_SECRET`           | yes              | Auth.js session and token signing secret                |
+| `BLOB_READ_WRITE_TOKEN` | for file uploads | Vercel Blob token; notes-only materials work without it |
 
 Put them in `studyconnect/.env.local` (git-ignored). Never commit secrets.
 Without `MONGODB_URI`, API routes answer `503` with a generic message.
@@ -79,7 +86,10 @@ There is deliberately no public way to become an admin. Promote a user in the
 database, for example with `mongosh`:
 
 ```js
-db.users.updateOne({ emailKey: "you@example.com" }, { $set: { role: "admin" } })
+db.users.updateOne(
+  { emailKey: "you@example.com" },
+  { $set: { role: "admin" } },
+);
 ```
 
 ### Scripts
@@ -147,9 +157,14 @@ Use this domain for reviews; preview deployment URLs may require Vercel
 sign-in.
 
 To deploy, import this repository into Vercel, set the project root directory
-to `studyconnect`, and add `MONGODB_URI` (and optionally `MONGODB_DB`) under
-Project Settings → Environment Variables. If you use MongoDB Atlas, allow
-Vercel's outbound traffic in Atlas Network Access.
+to `studyconnect`, and add `MONGODB_URI` and `AUTH_SECRET` under Project
+Settings → Environment Variables. Add `BLOB_READ_WRITE_TOKEN` to enable file
+uploads; `MONGODB_DB` is optional (defaults to `studyconnect`). Apply variables
+to the Production environment (and Preview too, if using preview deployments),
+then redeploy. Generate `AUTH_SECRET` locally with
+`node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`
+and paste it directly into Vercel—do not commit it or share it in chat. If you
+use MongoDB Atlas, allow Vercel's outbound traffic in Atlas Network Access.
 
 ## API documentation
 
@@ -161,21 +176,21 @@ writes), `404` not found (also used for other users' private data), `409`
 duplicate, `413`/`415`/`422` invalid upload or data, `429` rate limited, `503`
 service/configuration unavailable.
 
-| Route                                      | Purpose                                                       |
-| ------------------------------------------ | ------------------------------------------------------------- |
-| `POST /api/auth/register`, `/login`        | Create account / sign in (rate limited)                       |
-| `POST /api/auth/logout`, `GET /api/auth/me`| Sign out / current user                                       |
-| `GET/POST /api/assignments`                | List (`q`, `course`, `status`, `sort`, `page`, `pageSize`) / create |
-| `GET /api/assignments/summary`             | Counts, completion rate, courses                              |
-| `GET/PATCH/DELETE /api/assignments/:id`    | Read / update / delete your own assignment                    |
-| `GET/POST /api/groups`                     | List (`q`, `subject`, `mine`, pagination) / create            |
-| `GET/PATCH/DELETE /api/groups/:id`         | Read / update / delete (owner or admin)                       |
-| `GET/POST/DELETE /api/groups/:id/members`  | List members / join / leave                                   |
-| `DELETE /api/groups/:id/members/:userId`   | Owner removes a member                                        |
-| `GET/POST /api/materials`                  | List (`q`, `subject`, pagination) / upload (`multipart/form-data`) |
-| `GET/PATCH/DELETE /api/materials/:id`      | Read / update / delete (uploader or admin)                    |
-| `GET /api/materials/:id/download`          | Download the file                                             |
-| `GET/PATCH /api/profile`                   | Read / update your profile                                    |
+| Route                                       | Purpose                                                             |
+| ------------------------------------------- | ------------------------------------------------------------------- |
+| `POST /api/auth/register`, `/login`         | Create account / sign in (rate limited)                             |
+| `POST /api/auth/logout`, `GET /api/auth/me` | Sign out / current user                                             |
+| `GET/POST /api/assignments`                 | List (`q`, `course`, `status`, `sort`, `page`, `pageSize`) / create |
+| `GET /api/assignments/summary`              | Counts, completion rate, courses                                    |
+| `GET/PATCH/DELETE /api/assignments/:id`     | Read / update / delete your own assignment                          |
+| `GET/POST /api/groups`                      | List (`q`, `subject`, `mine`, pagination) / create                  |
+| `GET/PATCH/DELETE /api/groups/:id`          | Read / update / delete (owner or admin)                             |
+| `GET/POST/DELETE /api/groups/:id/members`   | List members / join / leave                                         |
+| `DELETE /api/groups/:id/members/:userId`    | Owner removes a member                                              |
+| `GET/POST /api/materials`                   | List (`q`, `subject`, pagination) / upload (`multipart/form-data`)  |
+| `GET/PATCH/DELETE /api/materials/:id`       | Read / update / delete (uploader or admin)                          |
+| `GET /api/materials/:id/download`           | Download the file                                                   |
+| `GET/PATCH /api/profile`                    | Read / update your profile                                          |
 
 ## Security notes
 

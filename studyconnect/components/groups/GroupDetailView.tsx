@@ -30,9 +30,10 @@ export default function GroupDetailView({
   const [busy, setBusy] = useState(false);
 
   const current = group.state.status === "success" ? group.state.data : null;
-  // Members are group-only content: only fetch them once we know we're in.
   const members = useApi<GroupMemberDTO[]>(
-    current?.isMember ? `/api/groups/${id}/members` : null,
+    current && (current.isMember || current.canManage)
+      ? `/api/groups/${id}/members`
+      : null,
   );
 
   function refresh() {
@@ -128,7 +129,7 @@ export default function GroupDetailView({
         description={data.description || "No description yet."}
         actions={
           <div className="flex flex-wrap gap-2">
-            {data.isOwner ? (
+            {data.canManage ? (
               <>
                 <button
                   type="button"
@@ -145,7 +146,8 @@ export default function GroupDetailView({
                   Delete
                 </button>
               </>
-            ) : data.isMember ? (
+            ) : null}
+            {!data.isOwner && data.isMember ? (
               <button
                 type="button"
                 disabled={busy}
@@ -154,7 +156,7 @@ export default function GroupDetailView({
               >
                 Leave group
               </button>
-            ) : (
+            ) : !data.isOwner ? (
               <button
                 type="button"
                 disabled={busy}
@@ -163,7 +165,7 @@ export default function GroupDetailView({
               >
                 Join group
               </button>
-            )}
+            ) : null}
           </div>
         }
       />
@@ -182,7 +184,7 @@ export default function GroupDetailView({
           Created by {data.ownerName}.
         </p>
 
-        {!data.isMember ? (
+        {!data.isMember && !data.canManage ? (
           <p className="mt-4 rounded-lg bg-slate-50 px-4 py-3 text-sm text-slate-700">
             Join this group to see who else is in it.
           </p>
@@ -211,7 +213,7 @@ export default function GroupDetailView({
                     </span>
                   ) : null}
                 </span>
-                {data.isOwner && member.role !== "owner" ? (
+                {data.canManage && member.role !== "owner" ? (
                   <button
                     type="button"
                     className={`${linkButton} !text-red-700`}

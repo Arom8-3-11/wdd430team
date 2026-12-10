@@ -34,6 +34,7 @@ export type GroupDTO = {
   ownerName: string;
   isOwner: boolean;
   isMember: boolean;
+  canManage: boolean;
   createdAt: string;
 };
 
@@ -57,5 +58,6 @@ export type MaterialDTO = {
   sizeBytes: number | null;
   uploaderName: string;
   isOwner: boolean;
+  canManage: boolean;
   createdAt: string;
 };
