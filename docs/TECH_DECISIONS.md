@@ -1,17 +1,22 @@
 # StudyConnect technical decisions
 
-**Status:** Decided by the team. This records the persistence, authentication,
+**Status:** Team decisions. This records the persistence, authentication,
 and file-storage choices required by
 [issue #1](https://github.com/Arom8-3-11/wdd430team/issues/1) and unblocks the
 account, assignment, group, and material features in the
 [project specification](../SPECIFICATION.md).
+
+The main sign-in UI uses Auth.js v5 with existing MongoDB user records and
+revocable database sessions. Legacy session endpoints remain available for
+compatibility during migration; deployment and provider configuration must be
+verified separately.
 
 ## Summary of decisions
 
 | Concern | Decision | Key environment variables |
 |---------|----------|---------------------------|
 | Database | **MongoDB Atlas** (free M0 tier) via the official `mongodb` driver | `MONGODB_URI`, `MONGODB_DB` |
-| Authentication | **Auth.js v5** (`next-auth@5`) with a Credentials provider (email + password, bcrypt-hashed) and JWT sessions | `AUTH_SECRET` |
+| Authentication | **Auth.js v5**, with MongoDB-backed session revocation and legacy compatibility | `AUTH_SECRET` for Auth.js |
 | File storage | **Vercel Blob** for shared study materials | `BLOB_READ_WRITE_TOKEN` |
 
 ## Options considered
@@ -102,10 +107,10 @@ is tracked), so `.env.local` is never committed. Rules:
 
 | Core workflow | Supported by |
 |---------------|--------------|
-| Student accounts & profiles | Auth.js v5 credentials sign-in; users stored in MongoDB `users` collection (implemented) |
-| Assignments CRUD with ownership | MongoDB documents referencing the owner's user id; route handlers check the Auth.js session |
+| Student accounts & profiles | Auth.js sign-in; users and revocable session records stored in MongoDB |
+| Assignments CRUD with ownership | MongoDB documents referencing the owner's user id; route handlers validate the session |
 | Study groups & membership | MongoDB collections with owner/member references to `users`; session checks enforce the owner rule |
-| Material sharing & downloads | Metadata in MongoDB, files in Vercel Blob, downloads gated by an Auth.js session check |
+| Material sharing & downloads | Metadata in MongoDB, new files in public Vercel Blob storage; the app's download endpoint validates the session |
 | Search | MongoDB queries/indexes over material and group fields |
 
 All choices run on the course-required stack (Next.js App Router, TypeScript,

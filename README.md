@@ -30,17 +30,18 @@ The Next.js application is in [`studyconnect/`](./studyconnect/).
 
 ## Features
 
-- **Accounts**: registration, login, logout. Passwords are hashed (scrypt),
-  sessions are random tokens stored hashed in MongoDB and sent in an
-  `HttpOnly`, `SameSite=Lax` cookie. Roles: `student` (default) and `admin`.
+- **Accounts**: registration, login, logout. The main sign-in flow uses Auth.js
+  v5 with scrypt password verification and optional GitHub/Google sign-in.
+  Auth.js encrypts the session cookie; its revocable session token is stored
+  hashed in MongoDB. Roles: `student` (default) and `admin`.
 - **Assignments** (private to each user): create, edit, delete, change status,
   search, filter (pending / overdue / completed), filter by course, sort and
   paginate. "Overdue" is derived from the due date, never stored.
 - **Study groups**: create, edit, delete, join and leave. Owners and admins can
   manage groups and remove members; member lists are visible to members and admins.
 - **Study materials**: upload (PDF, TXT, MD, PNG, JPG, DOCX, PPTX, XLSX, max
-  4 MB), search, filter by subject, download. Only the uploader (or an admin)
-  can edit or delete.
+  4 MB) or share notes, search, filter by subject, and download attachments.
+  Only the uploader (or an admin) can edit or delete.
 - **Dashboard** with progress and upcoming/overdue work.
 - Responsive layout, keyboard-accessible navigation, skip link, confirmation
   dialogs for destructive actions, loading/empty/error states, toasts.
@@ -50,19 +51,21 @@ The Next.js application is in [`studyconnect/`](./studyconnect/).
 Requirements: Node.js 20 or newer and a MongoDB database (a free
 [Atlas](https://www.mongodb.com/atlas) cluster or a local `mongod`).
 
-First, set up environment variables (required for accounts and sign-in):
+From the repository root, set up the app and environment variables:
 
 ```bash
+cd studyconnect
 npm install
 cp .env.example .env.local   # then set MONGODB_URI and AUTH_SECRET
 npm run dev
 ```
 
+On Windows PowerShell, use `Copy-Item .env.example .env.local` instead of `cp`
+if preferred.
+
 Generate a local `AUTH_SECRET` with
 `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`
 and put the output only in `.env.local` (never in git).
-
-Alternatively, run `npm install` and `npm run dev` inside `studyconnect`.
 
 The development server is available at [http://localhost:3000](http://localhost:3000).
 Indexes (unique email, sessions TTL, ownership/search indexes) are created
@@ -76,9 +79,19 @@ automatically on first connection.
 | `MONGODB_DB`            | no               | Database name (default `studyconnect`)                  |
 | `AUTH_SECRET`           | yes              | Auth.js session and token signing secret                |
 | `BLOB_READ_WRITE_TOKEN` | for file uploads | Vercel Blob token; notes-only materials work without it |
+| `APP_URL`               | production email and OAuth | Public application URL; Vercel may supply a production URL |
+| `RESEND_API_KEY`, `MAIL_FROM` | production password reset | Resend API key and verified sender address |
+| `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | optional | Enable GitHub sign-in |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | optional | Enable Google sign-in |
 
 Put them in `studyconnect/.env.local` (git-ignored). Never commit secrets.
 Without `MONGODB_URI`, API routes answer `503` with a generic message.
+
+For optional social sign-in, configure the provider's authorized callback URL
+as `https://YOUR-DOMAIN/api/auth/callback/github` or
+`https://YOUR-DOMAIN/api/auth/callback/google` respectively. Use
+`http://localhost:3000` as the origin for local development. Set the matching
+client ID and secret above; unconfigured providers remain disabled.
 
 ### Creating an admin
 
@@ -168,7 +181,8 @@ use MongoDB Atlas, allow Vercel's outbound traffic in Atlas Network Access.
 
 ## API documentation
 
-All endpoints except register/login require a session cookie. Success:
+Protected resource endpoints require a session cookie. Registration, login,
+password reset, and OAuth entry points are available without signing in. Success:
 `{ "data": ..., "meta"?: { page, pageSize, total, totalPages } }`. Errors:
 `{ "error": { "code", "message", "details?" } }`. Common statuses: `400`
 malformed JSON, `401` not signed in, `403` forbidden (including cross-origin
@@ -178,8 +192,10 @@ service/configuration unavailable.
 
 | Route                                       | Purpose                                                             |
 | ------------------------------------------- | ------------------------------------------------------------------- |
-| `POST /api/auth/register`, `/login`         | Create account / sign in (rate limited)                             |
-| `POST /api/auth/logout`, `GET /api/auth/me` | Sign out / current user                                             |
+| `POST /api/auth/register`                   | Create an account (rate limited)                                    |
+| `/api/auth/[...nextauth]`                   | Auth.js sign-in, sign-out and session endpoints                      |
+| `POST /api/auth/logout`, `GET /api/auth/me` | Revoke database sessions / current user                             |
+| `POST /api/auth/login`                      | Legacy sign-in endpoint retained for compatibility                 |
 | `GET/POST /api/assignments`                 | List (`q`, `course`, `status`, `sort`, `page`, `pageSize`) / create |
 | `GET /api/assignments/summary`              | Counts, completion rate, courses                                    |
 | `GET/PATCH/DELETE /api/assignments/:id`     | Read / update / delete your own assignment                          |
@@ -207,10 +223,16 @@ service/configuration unavailable.
 - No `script-src` Content-Security-Policy yet (needs per-request nonces).
 - Rate limiting is per instance; use a shared store (e.g. Redis) for strict
   limits.
-- Files are stored in MongoDB (4 MB cap); move to object storage for larger
-  files.
-- No email verification or password reset.
-- No browser-based accessibility audit tooling (axe/Lighthouse) has been run.
+- New attachments are stored in Vercel Blob; the server upload limit is 4 MB.
+  Blob uploads use public access, so files are not private if their URLs are
+  disclosed. Legacy attachments may remain in MongoDB.
+- Email verification is not implemented. Password-reset emails require Resend
+  configuration in production.
+- Legacy login and OAuth endpoints and their session cookies remain supported
+  for compatibility during the Auth.js migration; the primary UI uses Auth.js.
+- A CSS Overview capture of the local welcome page reported no contrast errors
+  after the welcome-page fixes; other views and states still need auditing.
+  Run mobile Lighthouse against the final deployment before submission.
 - Integration tests were run against FerretDB (MongoDB-compatible) in
   development; CI uses real MongoDB.
 

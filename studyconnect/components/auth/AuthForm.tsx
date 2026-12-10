@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { signIn } from "next-auth/react";
 import { useAuth } from "@/components/auth/AuthProvider";
 import Divider from "@/components/auth/Divider";
 import Field from "@/components/ui/Field";
@@ -20,6 +21,12 @@ const OAUTH_ERRORS: Record<string, string> = {
   oauth_unavailable: "That sign-in option isn't available yet.",
   oauth_email:
     "Your provider account has no verified email, so we can't sign you in with it.",
+  CallbackRouteError:
+    "Social sign-in didn't work. Please try again or use your email.",
+  AccessDenied:
+    "Social sign-in didn't work. Please try again or use your email.",
+  OAuthCallbackError:
+    "Social sign-in didn't work. Please try again or use your email.",
 };
 
 const COPY = {
@@ -94,16 +101,45 @@ export default function AuthForm({
     setFields({});
     setFormError(null);
 
+    let accountCreated = false;
     try {
-      const { data } = await apiFetch<UserDTO>(`/api/auth/${mode}`, {
-        method: "POST",
-        json: parsed.data,
+      if (mode === "register") {
+        await apiFetch<UserDTO>("/api/auth/register", {
+          method: "POST",
+          json: parsed.data,
+        });
+        accountCreated = true;
+        await apiFetch("/api/auth/logout", { method: "POST" });
+      }
+
+      const result = await signIn("credentials", {
+        email: parsed.data.email,
+        password: parsed.data.password,
+        redirect: false,
       });
+      if (!result?.ok || result.error) {
+        setFormError(
+          mode === "register"
+            ? "Your account was created, but sign-in failed. Please sign in."
+            : result?.code === "rate_limited"
+              ? "Too many attempts. Please wait a few minutes and try again."
+              : result?.error === "CredentialsSignin"
+                ? "Sign-in failed. Check your email and password and try again."
+                : "Sign-in is temporarily unavailable. Please try again later.",
+        );
+        setBusy(false);
+        return;
+      }
+      const { data } = await apiFetch<UserDTO>("/api/auth/me");
       setUser(data);
       router.replace(safeNextPath(searchParams.get("next")));
       router.refresh();
     } catch (error) {
-      if (error instanceof ApiClientError) {
+      if (accountCreated) {
+        setFormError(
+          "Your account was created, but sign-in failed. Please sign in.",
+        );
+      } else if (error instanceof ApiClientError) {
         setFields(error.fields);
         setFormError(Object.keys(error.fields).length ? null : error.message);
       } else {
