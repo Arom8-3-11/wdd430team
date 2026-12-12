@@ -28,6 +28,14 @@ The Next.js application is in [`studyconnect/`](./studyconnect/).
 
 ## Features
 
+- **Welcome page** (`/welcome`): the entry point for visitors without a
+  session, with *Continue with GitHub / Google*, sign in, create account and
+  *Forgot your password?*.
+- **Social sign-in** (GitHub and Google, OAuth 2.0 with `state` check and PKCE
+  for Google). A provider's button is active only when its credentials are set;
+  otherwise it is shown disabled. Accounts are matched by **verified** email.
+- **Forgot / reset password**: single-use link valid for 1 hour, sends email
+  through [Resend](https://resend.com); resetting signs the user out everywhere.
 - **Accounts**: registration, login, logout. Passwords are hashed (scrypt),
   sessions are random tokens stored hashed in MongoDB and sent in an
   `HttpOnly`, `SameSite=Lax` cookie. Roles: `student` (default) and `admin`.
@@ -66,9 +74,27 @@ automatically on first connection.
 | ------------- | -------- | ---------------------------------------------------- |
 | `MONGODB_URI` | yes      | MongoDB connection string                            |
 | `MONGODB_DB`  | no       | Database name (default `studyconnect`)               |
+| `APP_URL` | production | Public site URL, used in reset emails and OAuth redirects |
+| `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` | no | Enables "Continue with GitHub" |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | no | Enables "Continue with Google" |
+| `RESEND_API_KEY` / `MAIL_FROM` | production | Sends password-reset emails |
 
 Put them in `studyconnect/.env.local` (git-ignored). Never commit secrets.
 Without `MONGODB_URI`, API routes answer `503` with a generic message.
+
+### Social sign-in and password reset setup
+
+- **GitHub**: Settings → Developer settings → OAuth Apps → New. Callback URL:
+  `http://localhost:3000/api/auth/oauth/github/callback` (add the production URL
+  as well, or create a second app).
+- **Google**: Google Cloud Console → APIs & Services → Credentials → OAuth
+  client ID (Web). Authorized redirect URI:
+  `http://localhost:3000/api/auth/oauth/google/callback`.
+- **Reset emails**: create a Resend API key and verify a sender domain. In
+  development, with no key, the reset link is printed in the terminal running
+  `npm run dev`. In production without a key the page says reset isn't available.
+- Accounts created with GitHub/Google have no password; they can set one with
+  *Forgot your password?*.
 
 ### Creating an admin
 
@@ -96,15 +122,17 @@ db.users.updateOne({ emailKey: "you@example.com" }, { $set: { role: "admin" } })
 `npm test` runs unit tests (validation, date helpers, error mapping, security
 helpers) that need no database, plus API/integration tests that call the route
 handlers directly and **need a database**. Without `MONGODB_URI` those tests
-are skipped. Point them at a throwaway database, never production:
+are skipped. Each test file creates and drops its own database named
+`studyconnect_test_<random>` (see `tests/helpers/setup.ts`), so tests never touch
+`MONGODB_DB`. Still, prefer a development cluster over production credentials:
 
 ```bash
-MONGODB_URI=mongodb://127.0.0.1:27017 MONGODB_DB=studyconnect_test npm test
+MONGODB_URI=mongodb://127.0.0.1:27017 npm test
 ```
 
 The integration tests cover authentication, authorization (ownership and
-roles), assignments, groups, materials (type/content/size checks), pagination
-and duplicate protection.
+roles), assignments, groups, materials (type/content/size checks), pagination,
+duplicate protection, social sign-in (provider calls are mocked) and password reset.
 
 The same checks run on every pull request through GitHub Actions
 (`.github/workflows/ci.yml`), with a real MongoDB service container.
@@ -160,6 +188,9 @@ service/configuration unavailable.
 | ------------------------------------------ | ------------------------------------------------------------- |
 | `POST /api/auth/register`, `/login`        | Create account / sign in (rate limited)                       |
 | `POST /api/auth/logout`, `GET /api/auth/me`| Sign out / current user                                       |
+| `GET /api/auth/oauth/:provider` (+ `/callback`) | Start / finish GitHub or Google sign-in (browser redirects) |
+| `POST /api/auth/forgot-password`           | Email a reset link (always `202`, rate limited)               |
+| `POST /api/auth/reset-password`            | Set a new password with the emailed token                     |
 | `GET/POST /api/assignments`                | List (`q`, `course`, `status`, `sort`, `page`, `pageSize`) / create |
 | `GET /api/assignments/summary`             | Counts, completion rate, courses                              |
 | `GET/PATCH/DELETE /api/assignments/:id`    | Read / update / delete your own assignment                    |
@@ -181,6 +212,12 @@ service/configuration unavailable.
 - Login/registration are rate limited. The limiter is **in memory**, so it is
   per server instance (best effort on serverless).
 - Security headers are set in `next.config.ts`.
+- Reset links and OAuth redirects use `APP_URL`, never the request's Host
+  header (prevents poisoned reset emails). Reset tokens are stored hashed,
+  expire after 1 hour and work once; "forgot password" never reveals whether
+  an email has an account.
+- Social login only trusts a provider's **verified** email, and the OAuth
+  `state` value is checked on return.
 
 ## Remaining limitations
 
@@ -189,7 +226,9 @@ service/configuration unavailable.
   limits.
 - Files are stored in MongoDB (4 MB cap); move to object storage for larger
   files.
-- No email verification or password reset.
+- No email verification at sign-up.
+- Social sign-in and reset emails were tested with mocked providers; they have
+  not been exercised against real GitHub, Google or Resend accounts.
 - No browser-based accessibility audit tooling (axe/Lighthouse) has been run.
 - Integration tests were run against FerretDB (MongoDB-compatible) in
   development; CI uses real MongoDB.
