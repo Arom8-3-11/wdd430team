@@ -30,10 +30,24 @@ The Next.js application is in [`studyconnect/`](./studyconnect/).
 
 ## Features
 
+<<<<<<< HEAD
+- **Welcome page** (`/welcome`): the entry point for visitors without a
+  session, with *Continue with GitHub / Google*, sign in, create account and
+  *Forgot your password?*.
+- **Social sign-in** (GitHub and Google, OAuth 2.0 with `state` check and PKCE
+  for Google). A provider's button is active only when its credentials are set;
+  otherwise it is shown disabled. Accounts are matched by **verified** email.
+- **Forgot / reset password**: single-use link valid for 1 hour, sends email
+  through [Resend](https://resend.com); resetting signs the user out everywhere.
+- **Accounts**: registration, login, logout. Passwords are hashed (scrypt),
+  sessions are random tokens stored hashed in MongoDB and sent in an
+  `HttpOnly`, `SameSite=Lax` cookie. Roles: `student` (default) and `admin`.
+=======
 - **Accounts**: registration, login, logout. The main sign-in flow uses Auth.js
   v5 with scrypt password verification and optional GitHub/Google sign-in.
   Auth.js encrypts the session cookie; its revocable session token is stored
   hashed in MongoDB. Roles: `student` (default) and `admin`.
+>>>>>>> origin/main
 - **Assignments** (private to each user): create, edit, delete, change status,
   search, filter (pending / overdue / completed), filter by course, sort and
   paginate. "Overdue" is derived from the due date, never stored.
@@ -73,6 +87,16 @@ automatically on first connection.
 
 ### Environment variables
 
+<<<<<<< HEAD
+| Variable      | Required | Purpose                                              |
+| ------------- | -------- | ---------------------------------------------------- |
+| `MONGODB_URI` | yes      | MongoDB connection string                            |
+| `MONGODB_DB`  | no       | Database name (default `studyconnect`)               |
+| `APP_URL` | production | Public site URL, used in reset emails and OAuth redirects |
+| `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` | no | Enables "Continue with GitHub" |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | no | Enables "Continue with Google" |
+| `RESEND_API_KEY` / `MAIL_FROM` | production | Sends password-reset emails |
+=======
 | Variable                | Required         | Purpose                                                 |
 | ----------------------- | ---------------- | ------------------------------------------------------- |
 | `MONGODB_URI`           | yes              | MongoDB connection string                               |
@@ -83,15 +107,32 @@ automatically on first connection.
 | `RESEND_API_KEY`, `MAIL_FROM` | production password reset | Resend API key and verified sender address |
 | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | optional | Enable GitHub sign-in |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | optional | Enable Google sign-in |
+>>>>>>> origin/main
 
 Put them in `studyconnect/.env.local` (git-ignored). Never commit secrets.
 Without `MONGODB_URI`, API routes answer `503` with a generic message.
 
+<<<<<<< HEAD
+### Social sign-in and password reset setup
+
+- **GitHub**: Settings → Developer settings → OAuth Apps → New. Callback URL:
+  `http://localhost:3000/api/auth/oauth/github/callback` (add the production URL
+  as well, or create a second app).
+- **Google**: Google Cloud Console → APIs & Services → Credentials → OAuth
+  client ID (Web). Authorized redirect URI:
+  `http://localhost:3000/api/auth/oauth/google/callback`.
+- **Reset emails**: create a Resend API key and verify a sender domain. In
+  development, with no key, the reset link is printed in the terminal running
+  `npm run dev`. In production without a key the page says reset isn't available.
+- Accounts created with GitHub/Google have no password; they can set one with
+  *Forgot your password?*.
+=======
 For optional social sign-in, configure the provider's authorized callback URL
 as `https://YOUR-DOMAIN/api/auth/callback/github` or
 `https://YOUR-DOMAIN/api/auth/callback/google` respectively. Use
 `http://localhost:3000` as the origin for local development. Set the matching
 client ID and secret above; unconfigured providers remain disabled.
+>>>>>>> origin/main
 
 ### Creating an admin
 
@@ -124,15 +165,17 @@ Run these commands inside `studyconnect`:
 `npm test` runs unit tests (validation, date helpers, error mapping, security
 helpers) that need no database, plus API/integration tests that call the route
 handlers directly and **need a database**. Without `MONGODB_URI` those tests
-are skipped. Point them at a throwaway database, never production:
+are skipped. Each test file creates and drops its own database named
+`studyconnect_test_<random>` (see `tests/helpers/setup.ts`), so tests never touch
+`MONGODB_DB`. Still, prefer a development cluster over production credentials:
 
 ```bash
-MONGODB_URI=mongodb://127.0.0.1:27017 MONGODB_DB=studyconnect_test npm test
+MONGODB_URI=mongodb://127.0.0.1:27017 npm test
 ```
 
 The integration tests cover authentication, authorization (ownership and
-roles), assignments, groups, materials (type/content/size checks), pagination
-and duplicate protection.
+roles), assignments, groups, materials (type/content/size checks), pagination,
+duplicate protection, social sign-in (provider calls are mocked) and password reset.
 
 The same checks run on every pull request through GitHub Actions
 (`.github/workflows/ci.yml`), with a real MongoDB service container.
@@ -190,6 +233,26 @@ writes), `404` not found (also used for other users' private data), `409`
 duplicate, `413`/`415`/`422` invalid upload or data, `429` rate limited, `503`
 service/configuration unavailable.
 
+<<<<<<< HEAD
+| Route                                      | Purpose                                                       |
+| ------------------------------------------ | ------------------------------------------------------------- |
+| `POST /api/auth/register`, `/login`        | Create account / sign in (rate limited)                       |
+| `POST /api/auth/logout`, `GET /api/auth/me`| Sign out / current user                                       |
+| `GET /api/auth/oauth/:provider` (+ `/callback`) | Start / finish GitHub or Google sign-in (browser redirects) |
+| `POST /api/auth/forgot-password`           | Email a reset link (always `202`, rate limited)               |
+| `POST /api/auth/reset-password`            | Set a new password with the emailed token                     |
+| `GET/POST /api/assignments`                | List (`q`, `course`, `status`, `sort`, `page`, `pageSize`) / create |
+| `GET /api/assignments/summary`             | Counts, completion rate, courses                              |
+| `GET/PATCH/DELETE /api/assignments/:id`    | Read / update / delete your own assignment                    |
+| `GET/POST /api/groups`                     | List (`q`, `subject`, `mine`, pagination) / create            |
+| `GET/PATCH/DELETE /api/groups/:id`         | Read / update / delete (owner or admin)                       |
+| `GET/POST/DELETE /api/groups/:id/members`  | List members / join / leave                                   |
+| `DELETE /api/groups/:id/members/:userId`   | Owner removes a member                                        |
+| `GET/POST /api/materials`                  | List (`q`, `subject`, pagination) / upload (`multipart/form-data`) |
+| `GET/PATCH/DELETE /api/materials/:id`      | Read / update / delete (uploader or admin)                    |
+| `GET /api/materials/:id/download`          | Download the file                                             |
+| `GET/PATCH /api/profile`                   | Read / update your profile                                    |
+=======
 | Route                                       | Purpose                                                             |
 | ------------------------------------------- | ------------------------------------------------------------------- |
 | `POST /api/auth/register`                   | Create an account (rate limited)                                    |
@@ -207,6 +270,7 @@ service/configuration unavailable.
 | `GET/PATCH/DELETE /api/materials/:id`       | Read / update / delete (uploader or admin)                          |
 | `GET /api/materials/:id/download`           | Download the file                                                   |
 | `GET/PATCH /api/profile`                    | Read / update your profile                                          |
+>>>>>>> origin/main
 
 ## Security notes
 
@@ -217,12 +281,26 @@ service/configuration unavailable.
 - Login/registration are rate limited. The limiter is **in memory**, so it is
   per server instance (best effort on serverless).
 - Security headers are set in `next.config.ts`.
+- Reset links and OAuth redirects use `APP_URL`, never the request's Host
+  header (prevents poisoned reset emails). Reset tokens are stored hashed,
+  expire after 1 hour and work once; "forgot password" never reveals whether
+  an email has an account.
+- Social login only trusts a provider's **verified** email, and the OAuth
+  `state` value is checked on return.
 
 ## Remaining limitations
 
 - No `script-src` Content-Security-Policy yet (needs per-request nonces).
 - Rate limiting is per instance; use a shared store (e.g. Redis) for strict
   limits.
+<<<<<<< HEAD
+- Files are stored in MongoDB (4 MB cap); move to object storage for larger
+  files.
+- No email verification at sign-up.
+- Social sign-in and reset emails were tested with mocked providers; they have
+  not been exercised against real GitHub, Google or Resend accounts.
+- No browser-based accessibility audit tooling (axe/Lighthouse) has been run.
+=======
 - New attachments are stored in Vercel Blob; the server upload limit is 4 MB.
   Blob uploads use public access, so files are not private if their URLs are
   disclosed. Legacy attachments may remain in MongoDB.
@@ -233,6 +311,7 @@ service/configuration unavailable.
 - A CSS Overview capture of the local welcome page reported no contrast errors
   after the welcome-page fixes; other views and states still need auditing.
   Run mobile Lighthouse against the final deployment before submission.
+>>>>>>> origin/main
 - Integration tests were run against FerretDB (MongoDB-compatible) in
   development; CI uses real MongoDB.
 
