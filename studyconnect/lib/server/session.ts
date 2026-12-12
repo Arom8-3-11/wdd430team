@@ -1,7 +1,8 @@
 import { createHash, randomBytes } from "node:crypto";
 import { ObjectId } from "mongodb";
+import { getToken } from "next-auth/jwt";
 import { collections, type UserDoc } from "@/lib/server/db";
-import { IS_PRODUCTION } from "@/lib/server/config";
+import { ConfigError, IS_PRODUCTION } from "@/lib/server/config";
 import {
   SESSION_COOKIE_NAME,
   SESSION_MAX_AGE_SECONDS,
@@ -53,11 +54,7 @@ export function getSessionToken(request: Request) {
   return readCookie(request, SESSION_COOKIE_NAME);
 }
 
-/** Resolves the signed-in user, or null for a missing/expired/unknown session. */
-export async function getUserFromRequest(
-  request: Request,
-): Promise<UserDoc | null> {
-  const token = getSessionToken(request);
+export async function getUserFromSessionToken(token: string | null) {
   if (!token || token.length > 200) return null;
 
   const { sessions, users } = await collections();
@@ -67,6 +64,45 @@ export async function getUserFromRequest(
   if (!session || session.expiresAt.getTime() <= Date.now()) return null;
 
   return users.findOne({ _id: session.userId });
+}
+
+const authJsCookieName = IS_PRODUCTION
+  ? "__Secure-authjs.session-token"
+  : "authjs.session-token";
+
+function hasAuthJsSessionCookie(request: Request) {
+  const cookie = request.headers.get("cookie") ?? "";
+  return cookie.split(";").some((part) => {
+    const name = part.split("=")[0].trim();
+    return (
+      name === authJsCookieName ||
+      new RegExp(`^${authJsCookieName.replace(/\./g, "\\.")}\\.\\d+$`).test(
+        name,
+      )
+    );
+  });
+}
+
+export async function getAuthJsSessionToken(request: Request) {
+  if (!hasAuthJsSessionCookie(request)) return null;
+  const secret = process.env.AUTH_SECRET ?? process.env.NEXTAUTH_SECRET;
+  if (!secret) throw new ConfigError("AUTH_SECRET is not set.");
+  const jwt = await getToken({
+    req: request,
+    secret,
+    cookieName: authJsCookieName,
+    salt: authJsCookieName,
+  });
+  return typeof jwt?.sessionToken === "string" ? jwt.sessionToken : null;
+}
+
+/** Resolves the signed-in user, or null for a missing/expired/unknown session. */
+export async function getUserFromRequest(
+  request: Request,
+): Promise<UserDoc | null> {
+  if (hasAuthJsSessionCookie(request))
+    return getUserFromSessionToken(await getAuthJsSessionToken(request));
+  return getUserFromSessionToken(getSessionToken(request));
 }
 
 export function sessionCookie(token: string) {

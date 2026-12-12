@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import AuthForm from "@/components/auth/AuthForm";
 import SocialButtons from "@/components/auth/SocialButtons";
 
-export const metadata: Metadata = { title: "Create account | StudyConnect" };
+export const metadata: Metadata = { title: "Create account" };
 
 export default function RegisterPage() {
   return (

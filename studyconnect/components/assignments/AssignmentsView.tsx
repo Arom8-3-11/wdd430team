@@ -181,7 +181,7 @@ export default function AssignmentsView() {
 
       {list.state.status === "loading" ? (
         <div role="status" aria-live="polite">
-          <span className="sr-only">Loading assignments…</span>
+          <span className="sr-only">Loading assignments...</span>
           <AssignmentListSkeleton />
         </div>
       ) : null}

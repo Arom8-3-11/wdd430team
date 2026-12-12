@@ -10,7 +10,13 @@ import { SESSION_COOKIE_NAME } from "@/lib/shared/session-cookie";
  */
 export function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
-  const hasSession = request.cookies.has(SESSION_COOKIE_NAME);
+  const hasSession =
+    request.cookies.has(SESSION_COOKIE_NAME) ||
+    request.cookies
+      .getAll()
+      .some(({ name }) =>
+        /^(?:__Secure-)?authjs\.session-token(?:\.\d+)?$/.test(name),
+      );
 
   // The entry page for visitors without a session is the welcome/sign-in page.
   if (!hasSession && pathname === "/") {

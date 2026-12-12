@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import GroupsView from "@/components/groups/GroupsView";
 
 export const metadata: Metadata = {
-  title: "Study Groups | StudyConnect",
+  title: "Study Groups",
   description: "Find, create and join study groups with your classmates.",
 };
 

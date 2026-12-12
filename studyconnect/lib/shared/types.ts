@@ -34,6 +34,7 @@ export type GroupDTO = {
   ownerName: string;
   isOwner: boolean;
   isMember: boolean;
+  canManage: boolean;
   createdAt: string;
 };
 
@@ -49,10 +50,14 @@ export type MaterialDTO = {
   title: string;
   subject: string;
   description: string;
-  fileName: string;
-  mimeType: string;
-  sizeBytes: number;
+  /** Plain-text study notes. A material has a file, notes, or both. */
+  notes: string;
+  /** null for notes-only materials (no attachment to download). */
+  fileName: string | null;
+  mimeType: string | null;
+  sizeBytes: number | null;
   uploaderName: string;
   isOwner: boolean;
+  canManage: boolean;
   createdAt: string;
 };

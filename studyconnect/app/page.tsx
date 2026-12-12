@@ -1,3 +1,17 @@
+import type { Metadata } from "next";
+
+export const metadata: Metadata = {
+  title: "Learn Together",
+  description:
+    "Organize assignments, share study materials, and connect with classmates.",
+  openGraph: {
+    title: "StudyConnect - Learn Together",
+    description: "A collaborative learning platform for college students.",
+    type: "website",
+    siteName: "StudyConnect",
+  },
+};
+
 import Link from "next/link";
 
 const features = [

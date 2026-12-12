@@ -48,6 +48,7 @@ async function toDTOs(groups: GroupDoc[], user: UserDoc): Promise<GroupDTO[]> {
     ownerName: names.get(g.ownerId.toHexString()) ?? "Unknown",
     isOwner: g.ownerId.equals(user._id),
     isMember: joined.has(g._id.toHexString()),
+    canManage: canManage(user, g),
     createdAt: g.createdAt.toISOString(),
   }));
 }

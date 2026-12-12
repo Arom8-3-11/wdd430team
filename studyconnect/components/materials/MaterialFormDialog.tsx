@@ -62,6 +62,7 @@ function MaterialForm({
       title: data.get("title"),
       subject: data.get("subject"),
       description: data.get("description"),
+      notes: data.get("notes"),
     });
     const next: Record<string, string> = {};
 
@@ -71,13 +72,18 @@ function MaterialForm({
     }
 
     const file = data.get("file");
+    const hasFile = file instanceof File && file.size > 0;
+    const notes = parsed.success ? parsed.data.notes : "";
+
     if (!material) {
-      if (!(file instanceof File) || file.size === 0) {
-        next.file = "Choose a file to upload.";
-      } else {
+      if (hasFile) {
         const problem = checkFileForUpload(file);
         if (problem) next.file = problem;
+      } else if (parsed.success && !notes) {
+        next.file = "Attach a file or add notes.";
       }
+    } else if (!material.fileName && parsed.success && !notes) {
+      next.notes = "This material has no file, so it needs notes.";
     }
 
     if (Object.keys(next).length > 0 || !parsed.success) {
@@ -173,10 +179,28 @@ function MaterialForm({
         )}
       </Field>
 
+      <Field
+        id="m-notes"
+        label={material?.fileName ? "Notes (optional)" : "Notes"}
+        error={errors.notes}
+        hint="Share text notes instead of (or along with) a file. Up to 5000 characters."
+      >
+        {(p) => (
+          <textarea
+            {...p}
+            name="notes"
+            rows={4}
+            maxLength={5000}
+            defaultValue={material?.notes}
+            className={inputClass}
+          />
+        )}
+      </Field>
+
       {!material ? (
         <Field
           id="m-file"
-          label="File"
+          label="File (optional if you add notes)"
           error={errors.file}
           hint={`${ALLOWED_EXTENSIONS.join(", ")} · up to ${formatBytes(MAX_UPLOAD_BYTES)}`}
         >
@@ -185,7 +209,6 @@ function MaterialForm({
               {...p}
               name="file"
               type="file"
-              required
               accept={ALLOWED_EXTENSIONS.map((e) => `.${e}`).join(",")}
               className={`${inputClass} file:mr-3 file:rounded-md file:border-0 file:bg-emerald-100 file:px-3 file:py-1.5 file:text-sm file:font-semibold file:text-emerald-900`}
             />
